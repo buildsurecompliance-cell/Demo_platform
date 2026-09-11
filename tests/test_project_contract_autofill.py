@@ -869,9 +869,9 @@ class ProjectContractAutoFillTest(unittest.TestCase):
         body = response.get_data(as_text=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn("contract.pdf", body)
-        self.assertIn("Contract", body)
-        self.assertIn("ANALYZED", body)
+        self.assertNotIn("contract.pdf", body)
+        self.assertNotIn("ANALYZED", body)
+        self.assertNotIn("Project Documents", body)
         self.assertNotIn("Contract Extraction", body)
         self.assertNotIn("Applied to project", body)
         self.assertNotIn("$4,850,000", body)
@@ -920,7 +920,7 @@ class ProjectContractAutoFillTest(unittest.TestCase):
         body = response.get_data(as_text=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn("contract.pdf", body)
+        self.assertNotIn("contract.pdf", body)
         self.assertNotIn("Invalid", body)
 
     def test_coi_auto_fill_and_readiness_still_work(self):

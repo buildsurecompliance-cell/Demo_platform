@@ -327,6 +327,25 @@ class DatabaseMigrationTest(unittest.TestCase):
         self.assertIn('ORDER BY "user".id', compiled)
         self.assertNotIn("FROM user ", compiled)
 
+    def test_subscription_backfill_insert_uses_postgresql_boolean_expression(self):
+        migration = importlib.import_module(
+            "migrations.versions.2b4c6d8e0f12_add_organization_subscription"
+        )
+
+        compiled = str(
+            migration._subscription_backfill_insert().compile(
+                dialect=postgresql.dialect(),
+                compile_kwargs={"literal_binds": True},
+            )
+        )
+        lowered = compiled.lower()
+
+        self.assertIn("insert into subscription", lowered)
+        self.assertIn("false", lowered)
+        self.assertIn("not (exists", lowered)
+        self.assertNotIn(", 0,", compiled)
+        self.assertNotIn(" 0 ", compiled)
+
     def test_app_can_use_schema_after_migration_upgrade(self):
         with self.temporary_migrated_app() as app:
             with app.app_context():
@@ -668,6 +687,56 @@ class DatabaseMigrationTest(unittest.TestCase):
                     migrated_sub.organization_id,
                     membership.organization_id,
                 )
+
+    def test_subscription_migration_backfills_internal_active_subscriptions(self):
+        with self.temporary_migrated_app_from_revision("9d1e2f3a4b5c") as app:
+            with app.app_context():
+                db.session.execute(
+                    text(
+                        """
+                        INSERT INTO organization
+                            (id, name, plan_key, created_at, updated_at)
+                        VALUES
+                            (9201, 'First Org', 'STARTER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                            (9202, 'Second Org', 'PROFESSIONAL', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                        """
+                    )
+                )
+                db.session.commit()
+
+                upgrade(
+                    directory="migrations",
+                    revision="2b4c6d8e0f12",
+                )
+
+                rows = db.session.execute(
+                    text(
+                        """
+                        SELECT
+                            organization_id,
+                            provider,
+                            status,
+                            cancel_at_period_end,
+                            created_at,
+                            updated_at
+                        FROM subscription
+                        ORDER BY organization_id
+                        """
+                    )
+                ).fetchall()
+
+                self.assertEqual(len(rows), 2)
+                self.assertEqual(
+                    [row.organization_id for row in rows],
+                    [9201, 9202],
+                )
+
+                for row in rows:
+                    self.assertEqual(row.provider, "internal")
+                    self.assertEqual(row.status, "active")
+                    self.assertFalse(row.cancel_at_period_end)
+                    self.assertIsNotNone(row.created_at)
+                    self.assertIsNotNone(row.updated_at)
 
     def test_migration_upgrade_keeps_tenant_data_distinct(self):
         with self.temporary_migrated_app_from_revision(

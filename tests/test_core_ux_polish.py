@@ -265,7 +265,7 @@ class CoreUXPolishTest(unittest.TestCase):
         body = self.client.get("/projects?search=Missing").get_data(as_text=True)
         self.assertIn("No projects yet.", body)
 
-    def test_subcontractors_list_exists_with_documental_status_and_evidence_coverage(self):
+    def test_subcontractors_list_exists_with_documental_status_without_coverage(self):
         self.create_project_subcontractor()
 
         self.login()
@@ -276,9 +276,9 @@ class CoreUXPolishTest(unittest.TestCase):
         self.assertIn("Subcontractors", body)
         self.assertIn("+ Add Subcontractor", body)
         self.assertIn("Ace Concrete", body)
-        self.assertIn("VALID", body)
-        self.assertIn("$5M", body)
-        self.assertIn("View Documents", body)
+        self.assertIn("CURRENT", body)
+        self.assertNotIn("$5M", body)
+        self.assertIn(">View<", body)
         self.assertIn("Edit", body)
         self.assertNotIn("COMPLIANT", body)
         self.assertNotIn("BLOCKED", body)
@@ -355,8 +355,8 @@ class CoreUXPolishTest(unittest.TestCase):
         body = self.client.get("/subcontractors").get_data(as_text=True)
 
         self.assertIn("Legacy Coverage Sub", body)
-        self.assertIn("Not available", body)
         self.assertNotIn("$9M", body)
+        self.assertNotIn("<th scope=\"col\">Coverage</th>", body)
 
     def test_dashboard_project_counts_and_attention_items_are_separate(self):
         self.create_project_subcontractor()
@@ -730,9 +730,9 @@ class CoreUXPolishTest(unittest.TestCase):
         self.assertIn("Project End Date", body)
         self.assertIn("Who can work today?", body)
         self.assertIn("COI expires", body)
-        self.assertIn("Project Documents", body)
-        self.assertIn("contract.pdf", body)
-        self.assertIn("ANALYZED", body)
+        self.assertNotIn("Project Documents", body)
+        self.assertNotIn("contract.pdf", body)
+        self.assertNotIn("ANALYZED", body)
         self.assertNotIn("Document Intelligence Summary", body)
         self.assertNotIn("Risk Level", body)
         self.assertNotIn("Contract Value", body)
@@ -766,7 +766,7 @@ class CoreUXPolishTest(unittest.TestCase):
         self.assertIn("Documents", body)
         self.assertIn("coi.pdf", body)
         self.assertIn("v1", body)
-        self.assertIn("ANALYZED", body)
+        self.assertIn("CURRENT", body)
         self.assertNotIn("Document Intelligence", body)
         self.assertNotIn("Compliance Decision", body)
         self.assertNotIn("Current Coverage", body)

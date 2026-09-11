@@ -29,6 +29,7 @@ from app.routes import (
     notifications_bp,
     organization_settings_bp,
     projects_bp,
+    settings_bp,
     subcontractors_bp,
     team_bp,
 )
@@ -106,6 +107,7 @@ def create_app(config_object=None):
     app.register_blueprint(notifications_bp)
     app.register_blueprint(organization_settings_bp)
     app.register_blueprint(projects_bp)
+    app.register_blueprint(settings_bp)
     app.register_blueprint(subcontractors_bp)
     app.register_blueprint(team_bp)
     app.register_blueprint(ai_bp)

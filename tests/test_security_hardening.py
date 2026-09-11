@@ -158,18 +158,24 @@ class SecurityHardeningTest(unittest.TestCase):
         self.assertIn("/dashboard", response.location)
 
     def test_register_with_valid_csrf_token_works(self):
-        token = self.csrf_token("/register")
-        response = self.client.post(
-            "/register",
-            data={
-                "email": "new@example.com",
-                "password": "password123",
-                "csrf_token": token,
-            },
-        )
+        token = self.csrf_token("/register?plan=STARTER")
+        with patch(
+            "app.routes.auth.create_checkout_session",
+            return_value={"url": "https://checkout.example.test/session"},
+        ):
+            response = self.client.post(
+                "/register",
+                data={
+                    "email": "new@example.com",
+                    "password": "password123",
+                    "company_name": "New Company",
+                    "plan_key": "STARTER",
+                    "csrf_token": token,
+                },
+            )
 
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/login", response.location)
+        self.assertEqual(response.location, "https://checkout.example.test/session")
 
         with self.app.app_context():
             self.assertIsNotNone(User.query.filter_by(email="new@example.com").first())
@@ -177,14 +183,14 @@ class SecurityHardeningTest(unittest.TestCase):
     def test_subscribe_requires_csrf_and_accepts_valid_token(self):
         missing = self.client.post(
             "/subscribe",
-            data={"email": "buyer@example.com"},
+            data={"plan_key": "STARTER"},
         )
 
         token = self.csrf_token("/login")
         valid = self.client.post(
             "/subscribe",
             data={
-                "email": "buyer@example.com",
+                "plan_key": "STARTER",
                 "csrf_token": token,
             },
         )

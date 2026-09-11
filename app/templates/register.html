@@ -1,40 +1,180 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="row justify-content-center mt-5">
-    <div class="col-md-6">
-        <h3>Register</h3>
+<style>
+    .signup-shell {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+    }
 
-        <!-- Flash messages -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, message in messages %}
-              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-              </div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
+    .public-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 54px;
+    }
 
-        <form method="POST">
-            {{ csrf_input() }}
+    .public-brand {
+        color: #0f172a;
+        font-size: 1.15rem;
+        font-weight: 800;
+        text-decoration: none;
+    }
+
+    .public-links {
+        align-items: center;
+        display: flex;
+        gap: 18px;
+    }
+
+    .public-links a {
+        color: #475569;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .signup-grid {
+        align-items: start;
+        display: grid;
+        gap: 32px;
+        grid-template-columns: minmax(0, .9fr) minmax(360px, 1fr);
+    }
+
+    .signup-copy h1 {
+        color: #0f172a;
+        font-size: clamp(2rem, 5vw, 3.4rem);
+        font-weight: 850;
+        letter-spacing: 0;
+        line-height: 1.05;
+        margin-bottom: 16px;
+    }
+
+    .signup-copy p {
+        color: #64748b;
+        font-size: 1.08rem;
+        line-height: 1.55;
+    }
+
+    .signup-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 14px 36px rgba(15, 23, 42, .08);
+        padding: 26px;
+    }
+
+    .selected-plan {
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        color: #1e3a8a;
+        font-weight: 800;
+        margin-bottom: 18px;
+        padding: 12px 14px;
+    }
+
+    .signup-card label {
+        color: #334155;
+        font-weight: 750;
+        margin-bottom: 6px;
+    }
+
+    .signup-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+    }
+
+    @media (max-width: 860px) {
+        .signup-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .public-nav,
+        .public-links {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .signup-actions .btn {
+            width: 100%;
+        }
+    }
+</style>
+
+<main class="signup-shell">
+    {% if not current_user.is_authenticated %}
+    {% include "_public_header.html" %}
+    {% endif %}
+
+    <div class="signup-grid">
+        <section class="signup-copy">
             {% if invitation_token %}
-            <input type="hidden" name="invitation_token" value="{{ invitation_token }}">
+            <h1>Join your BuildSure team.</h1>
+            <p>
+                Create your account with the invited email address. You will join the
+                existing Organization and will not start a separate subscription.
+            </p>
+            {% else %}
+            <h1>Create your BuildSure account.</h1>
+            <p>
+                Set up your company account, then continue to Stripe Checkout to
+                activate access.
+            </p>
             {% endif %}
-          
-            <div class="mb-3">
-                <label>Email</label>
-                <input type="email" class="form-control" name="email" required
-                       value="{{ email_prefill }}">
+        </section>
+
+        <section class="signup-card" aria-label="Create account">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for category, message in messages %}
+                  <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                  </div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            {% if not invitation_token %}
+            <div class="selected-plan">
+                Selected plan: {{ selected_plan_key|replace('_', ' ')|title }}
+                <a class="ms-2" href="{{ url_for('auth.subscribe') }}">Change</a>
             </div>
-            <div class="mb-3">
-                <label>Password</label>
-                <input type="password" class="form-control" name="password" required
-                       placeholder="At least 8 characters">
-            </div>
-            <button type="submit" class="btn btn-success">Register</button>
-            <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Back to login</a>
-        </form>
+            {% endif %}
+
+            <form method="POST">
+                {{ csrf_input() }}
+                {% if invitation_token %}
+                <input type="hidden" name="invitation_token" value="{{ invitation_token }}">
+                {% else %}
+                <input type="hidden" name="plan_key" value="{{ selected_plan_key }}">
+                <div class="mb-3">
+                    <label for="company_name">Company Name</label>
+                    <input id="company_name" type="text" class="form-control" name="company_name" required>
+                </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label for="email">Email</label>
+                    <input id="email" type="email" class="form-control" name="email" required value="{{ email_prefill }}">
+                </div>
+                <div class="mb-3">
+                    <label for="password">Password</label>
+                    <input id="password" type="password" class="form-control" name="password" required placeholder="At least 8 characters">
+                </div>
+                <div class="signup-actions">
+                    <button type="submit" class="btn btn-primary">
+                        {% if invitation_token %}Create Account{% else %}Continue to Checkout{% endif %}
+                    </button>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary">Log In</a>
+                </div>
+            </form>
+        </section>
     </div>
-</div>
+</main>
 {% endblock %}

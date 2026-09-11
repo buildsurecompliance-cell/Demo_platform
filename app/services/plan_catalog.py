@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import os
 from types import MappingProxyType
 
 from app.services.plan_capacity import (
@@ -38,7 +39,7 @@ class PlanCatalogEntry:
 _PLAN_METADATA = {
     PLAN_STARTER: {
         "description": "For small teams starting document compliance.",
-        "monthly_price_cents": None,
+        "monthly_price_cents_env": "BUILDSURE_STARTER_MONTHLY_PRICE_CENTS",
         "billing_lookup_key": BILLING_LOOKUP_STARTER_MONTHLY,
         "display_order": 10,
         "self_service": True,
@@ -46,7 +47,7 @@ _PLAN_METADATA = {
     },
     PLAN_PROFESSIONAL: {
         "description": "For growing teams managing more projects and subcontractors.",
-        "monthly_price_cents": None,
+        "monthly_price_cents_env": "BUILDSURE_PROFESSIONAL_MONTHLY_PRICE_CENTS",
         "billing_lookup_key": BILLING_LOOKUP_PROFESSIONAL_MONTHLY,
         "display_order": 20,
         "self_service": True,
@@ -54,7 +55,7 @@ _PLAN_METADATA = {
     },
     PLAN_ENTERPRISE: {
         "description": "For larger organizations with unlimited capacity.",
-        "monthly_price_cents": None,
+        "monthly_price_cents_env": None,
         "billing_lookup_key": BILLING_LOOKUP_ENTERPRISE,
         "display_order": 30,
         "self_service": False,
@@ -117,7 +118,7 @@ def format_plan_price(plan_key):
         return "Contact sales"
 
     dollars = entry.monthly_price_cents / 100
-    return f"${dollars:,.0f}/mo"
+    return f"${dollars:,.0f} / month"
 
 
 def _entry_for_plan(plan_key):
@@ -130,7 +131,9 @@ def _entry_for_plan(plan_key):
         plan_key=plan.key,
         display_name=plan.name,
         description=metadata["description"],
-        monthly_price_cents=metadata["monthly_price_cents"],
+        monthly_price_cents=_monthly_price_cents_from_env(
+            metadata["monthly_price_cents_env"]
+        ),
         billing_lookup_key=metadata["billing_lookup_key"],
         display_order=metadata["display_order"],
         self_service=metadata["self_service"],
@@ -149,3 +152,22 @@ def _normalize_lookup_key(lookup_key):
         )
 
     return normalized
+
+
+def _monthly_price_cents_from_env(env_name):
+    if not env_name:
+        return None
+
+    raw_value = os.getenv(env_name)
+    if raw_value is None:
+        return None
+
+    try:
+        cents = int(raw_value.strip())
+    except ValueError:
+        return None
+
+    if cents <= 0:
+        return None
+
+    return cents

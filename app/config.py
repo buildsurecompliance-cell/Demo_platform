@@ -259,6 +259,10 @@ class Config:
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
     OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
     RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+    RESEND_FROM_EMAIL = os.getenv(
+        "RESEND_FROM_EMAIL",
+        "BuildSure <onboarding@resend.dev>",
+    )
     AI_MOCK_MODE = _bool_env("AI_MOCK_MODE", False)
 
     SESSION_COOKIE_HTTPONLY = True

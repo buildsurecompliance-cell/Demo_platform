@@ -1,5 +1,6 @@
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ.setdefault("SECRET_KEY", "test-secret")
@@ -83,9 +84,9 @@ class AuthPaidLegacyTest(unittest.TestCase):
 
         response = self.login("paid-blocked@example.com")
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
         self.assertIn(
-            "Your organization does not currently have an active subscription.",
+            "Plans",
             response.get_data(as_text=True),
         )
 
@@ -105,18 +106,25 @@ class AuthPaidLegacyTest(unittest.TestCase):
         )
 
     def test_normal_registration_keeps_paid_false_and_creates_organization(self):
-        token = self.csrf_token("/register")
-        response = self.client.post(
-            "/register",
-            data={
-                "email": "new@example.com",
-                "password": "password123",
-                "csrf_token": token,
-            },
-            follow_redirects=True,
-        )
+        token = self.csrf_token("/register?plan=STARTER")
+        with patch(
+            "app.routes.auth.create_checkout_session",
+            return_value={"url": "https://checkout.example.test/session"},
+        ):
+            response = self.client.post(
+                "/register",
+                data={
+                    "email": "new@example.com",
+                    "password": "password123",
+                    "company_name": "New Company",
+                    "plan_key": "STARTER",
+                    "csrf_token": token,
+                },
+                follow_redirects=False,
+            )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "https://checkout.example.test/session")
         with self.app.app_context():
             user = User.query.filter_by(email="new@example.com").one()
             self.assertFalse(user.paid)

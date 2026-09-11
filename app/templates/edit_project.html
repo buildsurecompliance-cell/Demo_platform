@@ -113,23 +113,6 @@
             {% endif %}
         </section>
 
-        <section class="form-card">
-            <h4>Project Requirements</h4>
-            <p class="field-help mb-2">
-                {{ project_document_count }} document{% if project_document_count != 1 %}s{% endif %} on file.
-            </p>
-            {% if project_document_types_on_file %}
-            <div class="field-help mb-3">
-                {{ project_document_types_on_file|join(", ") }}
-            </div>
-            {% endif %}
-            <a
-                href="{{ url_for('projects.view_project', project_id=project.id, _anchor='project-documents') }}"
-                class="btn btn-outline-secondary">
-                View Documents
-            </a>
-        </section>
-
         <div class="form-actions mb-4">
             <button type="submit" class="btn btn-success">
                 Save Changes

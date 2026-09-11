@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="ux-page">
+
+<div class="ux-page-header">
+<div>
+<h1>Settings</h1>
+<p class="ux-help mb-0">{{ organization.name }}</p>
+</div>
+</div>
+
+<section class="ux-card" aria-labelledby="settings-sections">
+<div class="ux-card-header">
+<h2 id="settings-sections">Organization</h2>
+</div>
+
+<div class="ux-grid-lg">
+<div class="ux-soft">
+<h3 class="h6 fw-bold">Company Profile</h3>
+<p class="ux-help">Manage the company name used in requests and emails.</p>
+{% if can_manage %}
+<a href="{{ url_for('organization_settings.settings') }}" class="ux-btn ux-btn-secondary">Organization Settings</a>
+{% endif %}
+</div>
+
+<div class="ux-soft">
+<h3 class="h6 fw-bold">Team Access</h3>
+<p class="ux-help">Review members and invite teammates.</p>
+<a href="{{ url_for('team.team') }}" class="ux-btn ux-btn-secondary">Team</a>
+</div>
+
+<div class="ux-soft">
+<h3 class="h6 fw-bold">Billing</h3>
+<p class="ux-help">
+{{ current_plan.name }} plan · {{ subscription_access.status|replace('_', ' ')|title }}
+</p>
+<a href="{{ url_for('auth.subscribe') }}" class="ux-btn ux-btn-secondary">Plans</a>
+</div>
+</div>
+</section>
+
+</div>
+
+{% endblock %}

@@ -10,7 +10,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret")
 from app import create_app
 from app.config import TestingConfig
 from app.extensions import db
-from app.models import Organization, Subcontractor, User
+from app.models import Organization, Project, ProjectSubcontractor, Subcontractor, User
 from app.services.notifications.reminder_service import (
     check_and_send_auto_reminders_for_all_users,
 )
@@ -61,6 +61,21 @@ class BillingReadinessJobsTest(unittest.TestCase):
             coi_expiration=date.today() + timedelta(days=days_left),
         )
         db.session.add(sub)
+        db.session.flush()
+        project = Project(
+            name=f"Project {email}",
+            contract_value=0,
+            user_id=user.id,
+            organization_id=organization.id,
+        )
+        db.session.add(project)
+        db.session.flush()
+        db.session.add(
+            ProjectSubcontractor(
+                project_id=project.id,
+                subcontractor_id=sub.id,
+            )
+        )
         db.session.commit()
         return sub.id, organization.id, subscription.id
 
@@ -80,7 +95,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             )
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -134,7 +149,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             )
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -158,7 +173,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             )
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -178,7 +193,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             )
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -204,7 +219,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             db.session.commit()
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -222,7 +237,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             )
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -244,7 +259,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             )
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -257,7 +272,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
             db.session.commit()
 
             with patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()
@@ -273,7 +288,7 @@ class BillingReadinessJobsTest(unittest.TestCase):
                 "app.services.notifications.reminder_service.date",
                 RenewalDate,
             ), patch(
-                "app.services.notifications.reminder_service.send_email_reminder",
+                "app.services.document_requests.send_email_reminder",
                 return_value=True,
             ) as send_email:
                 check_and_send_auto_reminders_for_all_users()

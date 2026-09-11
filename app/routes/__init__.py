@@ -7,6 +7,7 @@ from .health import health_bp
 from .notifications import notifications_bp
 from .organization_settings import organization_settings_bp
 from .projects import projects_bp
+from .settings import settings_bp
 from .subcontractors import subcontractors_bp
 from .document_requests import document_requests_bp
 from .team import team_bp
@@ -22,6 +23,7 @@ __all__ = [
     "notifications_bp",
     "organization_settings_bp",
     "projects_bp",
+    "settings_bp",
     "subcontractors_bp",
     "team_bp",
 ]

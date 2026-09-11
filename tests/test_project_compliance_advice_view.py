@@ -404,7 +404,7 @@ class ProjectComplianceAdviceViewTest(unittest.TestCase):
         self.assertIn("COI analysis needs review", body)
         self.assertIn("Review Documents", body)
 
-    def test_project_documents_are_simple_table_without_intelligence_cards(self):
+    def test_project_documents_are_not_rendered_on_reduced_project_view(self):
         with self.app.app_context():
             project = self.make_project()
             db.session.add_all(
@@ -461,22 +461,18 @@ class ProjectComplianceAdviceViewTest(unittest.TestCase):
 
         body = self.render_project(project_id).get_data(as_text=True)
 
-        self.assertIn("Project Documents", body)
-        self.assertIn("contract.pdf", body)
-        self.assertIn("ANALYZED", body)
-        self.assertIn("contract-processing.pdf", body)
-        self.assertIn("PROCESSING", body)
-        self.assertIn("contract-failed.pdf", body)
-        self.assertIn("FAILED", body)
-        self.assertIn("scope.pdf", body)
-        self.assertIn("owner.pdf", body)
-        self.assertIn("UPLOADED", body)
+        self.assertNotIn("Project Documents", body)
+        self.assertNotIn("contract.pdf", body)
+        self.assertNotIn("contract-processing.pdf", body)
+        self.assertNotIn("contract-failed.pdf", body)
+        self.assertNotIn("scope.pdf", body)
+        self.assertNotIn("owner.pdf", body)
         self.assertNotIn("Document Intelligence Summary", body)
         self.assertNotIn("Contract Extraction", body)
         self.assertNotIn("Risk Level", body)
         self.assertNotIn("<script>Bad</script>", body)
 
-    def test_project_without_documents_shows_single_empty_message(self):
+    def test_project_without_documents_omits_project_documents_section(self):
         with self.app.app_context():
             project = self.make_project()
             db.session.commit()
@@ -484,7 +480,8 @@ class ProjectComplianceAdviceViewTest(unittest.TestCase):
 
         body = self.render_project(project_id).get_data(as_text=True)
 
-        self.assertIn("No project documents uploaded.", body)
+        self.assertNotIn("Project Documents", body)
+        self.assertNotIn("No project documents uploaded.", body)
         self.assertNotIn("No Owner Requirements uploaded yet.", body)
 
     def test_subcontractors_are_sorted_by_operational_priority(self):

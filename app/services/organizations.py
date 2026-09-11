@@ -24,7 +24,9 @@ from app.models import (
 )
 from app.services.subscription_service import (
     PROVIDER_INTERNAL,
+    PROVIDER_STRIPE,
     STATUS_ACTIVE,
+    STATUS_INCOMPLETE,
     get_or_create_subscription,
 )
 
@@ -92,6 +94,33 @@ def create_default_organization_for_user(user, role=ROLE_OWNER):
         organization,
         status=STATUS_ACTIVE,
         provider=PROVIDER_INTERNAL,
+    )
+
+    return organization
+
+
+def create_checkout_organization_for_user(user, company_name, plan_key):
+    organization = Organization(
+        name=(company_name or "").strip()
+    )
+    db.session.add(organization)
+    db.session.flush()
+
+    membership = OrganizationMembership(
+        organization_id=organization.id,
+        user_id=user.id,
+        role=ROLE_OWNER,
+    )
+    db.session.add(membership)
+    db.session.flush()
+
+    organization.plan_key = plan_key
+    user.last_active_organization_id = organization.id
+
+    get_or_create_subscription(
+        organization,
+        status=STATUS_INCOMPLETE,
+        provider=PROVIDER_STRIPE,
     )
 
     return organization

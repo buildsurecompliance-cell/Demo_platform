@@ -30,7 +30,7 @@ flask db-health
 
 Run this with:
 
-- `FLASK_APP=main`
+- `FLASK_APP=run`
 - `APP_ENV=production`
 - a valid PostgreSQL `DATABASE_URL`
 - a production `SECRET_KEY`
@@ -389,17 +389,15 @@ without evidence.
 Railway staging uses the official WSGI entrypoint:
 
 ```text
-main:app
+run:app
 ```
 
-The web process must not depend on `run.py`. `run.py` remains a local
-development runner and the only place that may start the reminder scheduler
-when explicitly enabled.
+`run.py` defines the Flask application object used by Gunicorn and Flask CLI.
 
 The Railway start command is:
 
 ```text
-gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile - main:app
+gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile - run:app
 ```
 
 This binds to the Railway-provided `PORT`, keeps worker count at one while the
@@ -410,7 +408,8 @@ they appear in the Railway logs panel.
 `railway.json` defines:
 
 - Nixpacks build;
-- `flask db upgrade` as the pre-deploy migration command;
+- a database readiness check followed by `flask --app run db upgrade` as the
+  pre-deploy migration command;
 - the Gunicorn start command above;
 - `/health` as the healthcheck path;
 - restart on failure with limited retries.
@@ -418,7 +417,7 @@ they appear in the Railway logs panel.
 Do not move migrations into `main.py` or `create_app()`. For first staging, run
 migrations through the Railway pre-deploy command or manually with the same
 environment before opening traffic if pre-deploy commands are unavailable.
-`flask db upgrade` loads the Flask app through `main:app`; set `FLASK_APP=main`
+`flask db upgrade` loads the Flask app through `run:app`; set `FLASK_APP=run`
 in the Railway environment if the platform command environment does not infer it
 from the repository.
 
@@ -464,8 +463,16 @@ if required values are missing. Buckets should stay private; use signed URLs for
 view/download.
 
 Automatic reminders are disabled for first staging with
-`SCHEDULER_ENABLED=false`. Manual reminders still work from the web app. A
-separate worker service can be added in a future sprint.
+`SCHEDULER_ENABLED=false`. The web process must not start APScheduler. Configure
+a separate Railway Cron or worker command when reminders should run:
+
+```text
+python scripts/send_coi_reminders.py
+```
+
+The reminder job creates or resends the same COI magic-link request used by the
+Project View, skips Organizations without operational access, and logs a safe
+summary.
 
 Railway terminates HTTPS before the app. Production config keeps secure session
 and remember cookies enabled. Do not enable unrestricted proxy trust unless a
@@ -496,7 +503,8 @@ disable access logs globally.
 6. Configure environment variables from `.env.example` with staging values.
 7. Configure a private S3/R2 bucket and staging-only credentials.
 8. Confirm the healthcheck path is `/health`.
-9. Confirm `flask db upgrade` runs before the web process serves traffic.
+9. Confirm the database readiness command and `flask --app run db upgrade` run
+   before the web process serves traffic.
 10. Deploy the staging branch.
 11. Validate logs in Railway.
 12. Run staging smoke tests.

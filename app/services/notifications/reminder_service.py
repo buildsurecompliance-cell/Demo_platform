@@ -10,12 +10,8 @@ from sqlalchemy.orm import joinedload
 from app.core.constants import REMINDER_DAYS
 from app.extensions import db
 
-from app.models import Subcontractor
+from app.models import ProjectSubcontractor, Subcontractor
 from app.services.subscription_service import has_operational_access
-
-from app.services.notifications.email_service import (
-    send_email_reminder,
-)
 
 
 logger = logging.getLogger(__name__)
@@ -33,6 +29,8 @@ def check_and_send_auto_reminders_for_all_users():
         .options(
             joinedload(Subcontractor.owner),
             joinedload(Subcontractor.organization),
+            joinedload(Subcontractor.projects)
+            .joinedload(ProjectSubcontractor.project),
         )
         .filter(
             Subcontractor.coi_expiration.isnot(None)
@@ -73,24 +71,7 @@ def check_and_send_auto_reminders_for_all_users():
         if _threshold_already_sent(sub, threshold, expiration):
             continue
 
-        subject = "COI Expiration Reminder"
-
-        message = f"""
-Hello {sub.name},
-
-Your Certificate of Insurance will expire on {expiration}.
-
-Please upload an updated COI to remain compliant.
-
-Thank you,
-BuildSure Compliance
-"""
-
-        sent = send_email_reminder(
-            sub.email,
-            subject,
-            message
-        )
+        sent = _send_coi_request_for_reminder(sub)
 
         if sent:
 
@@ -122,6 +103,53 @@ BuildSure Compliance
         "Total reminders sent: %s",
         reminders_sent,
     )
+
+
+def _send_coi_request_for_reminder(sub):
+    project_link = _first_active_project_link(sub)
+
+    if not project_link:
+        logger.info(
+            "Skipping automatic reminder for subcontractor_id=%s without project link",
+            sub.id,
+        )
+        return False
+
+    try:
+        from app.services.document_requests import create_or_resend_coi_request
+
+        delivery = create_or_resend_coi_request(
+            organization=sub.organization,
+            project=project_link.project,
+            subcontractor=sub,
+            created_by_user_id=sub.user_id,
+        )
+        return bool(delivery.sent)
+    except Exception:
+        logger.exception(
+            "Automatic COI request failed subcontractor_id=%s",
+            sub.id,
+        )
+        return False
+
+
+def _first_active_project_link(sub):
+    links = [
+        link
+        for link in getattr(sub, "projects", []) or []
+        if getattr(link, "project", None)
+    ]
+
+    if not links:
+        return None
+
+    return sorted(
+        links,
+        key=lambda link: (
+            link.project.name.lower(),
+            link.project_id,
+        ),
+    )[0]
 
 
 def _reminder_threshold_for_days_left(days_left):

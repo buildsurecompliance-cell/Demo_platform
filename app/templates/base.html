@@ -539,6 +539,7 @@ white-space:nowrap;
 }
 
 .ux-status-ready,
+.ux-status-current,
 .ux-status-compliant,
 .ux-status-success{
 background:#dcfce7;
@@ -549,6 +550,7 @@ color:#166534;
 .ux-status-warning,
 .ux-status-at-risk,
 .ux-status-checking,
+.ux-status-needs-review,
 .ux-status-needs-attention{
 background:#fef3c7;
 color:#92400e;
@@ -676,16 +678,10 @@ Projects
    class="{% if request.endpoint in ['subcontractors.list_subcontractors', 'subcontractors.view_sub_documents', 'subcontractors.edit_sub', 'subcontractors.add_sub'] %}active{% endif %}">
 Subcontractors
 </a>
-<a href="{{ url_for('team.team') }}"
-   class="{% if request.endpoint == 'team.team' %}active{% endif %}">
-Team
+<a href="{{ url_for('settings.settings') }}"
+   class="{% if request.endpoint in ['settings.settings', 'team.team', 'organization_settings.settings', 'auth.subscribe', 'billing.status'] %}active{% endif %}">
+Settings
 </a>
-<a href="{{ url_for('auth.subscribe') }}"
-   class="{% if request.endpoint == 'auth.subscribe' %}active{% endif %}">
-Plans
-</a>
-
-<a href="#" id="toggleDark">Dark Mode</a>
 
 <form method="POST" action="{{ url_for('auth.logout') }}" class="logout-form">
 {{ csrf_input() }}
@@ -772,39 +768,8 @@ onclick="this.parentElement.parentElement.remove()"> </button>
 <script>
 
 const body=document.body
-const toggleDarkBtn=document.getElementById("toggleDark")
 const menuToggle=document.getElementById("menuToggle")
 const sidebar=document.querySelector(".sidebar")
-
-function applyTheme(){
-
-const theme=localStorage.getItem("darkMode")
-
-if(theme==="enabled"){
-body.classList.add("dark-mode")
-if(toggleDarkBtn)toggleDarkBtn.innerText="Light Mode"
-}else{
-body.classList.remove("dark-mode")
-if(toggleDarkBtn)toggleDarkBtn.innerText="Dark Mode"
-}
-
-}
-
-applyTheme()
-
-toggleDarkBtn?.addEventListener("click",function(e){
-
-e.preventDefault()
-
-if(body.classList.contains("dark-mode")){
-localStorage.setItem("darkMode","disabled")
-}else{
-localStorage.setItem("darkMode","enabled")
-}
-
-applyTheme()
-
-})
 
 menuToggle?.addEventListener("click",function(){
 sidebar.classList.toggle("active")

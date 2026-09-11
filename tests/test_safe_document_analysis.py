@@ -999,7 +999,7 @@ Workers Compensation Statutory
                 "contact@apexconcrete.com",
             )
             self.assertEqual(first_doc.ai_extracted_data["phone"], "+14075550132")
-            self.assertEqual(subcontractor.role, "Concrete Contractor")
+            self.assertIsNone(subcontractor.role)
             self.assertEqual(subcontractor.email, "contact@apexconcrete.com")
             self.assertEqual(subcontractor.phone, "+14075550132")
             self.assertEqual(
@@ -1058,7 +1058,7 @@ Workers Compensation Statutory
             )
             self.assertEqual(second_doc.ai_extracted_data["phone"], "+14075557777")
             self.assertEqual(subcontractor.coi_expiration.isoformat(), "2028-06-30")
-            self.assertEqual(subcontractor.role, "Concrete Contractor")
+            self.assertIsNone(subcontractor.role)
             self.assertEqual(subcontractor.email, "owner@apexconcrete.com")
             self.assertEqual(subcontractor.phone, "+14075559999")
             self.assertEqual(readiness["status"], BLOCKED)

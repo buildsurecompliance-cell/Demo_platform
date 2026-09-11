@@ -154,7 +154,6 @@ def analyze_and_save_document(doc_id):
     doc.ai_analyzed_at = datetime.utcnow()
 
     _auto_fill_subcontractor_coi_expiration(doc)
-    _auto_fill_subcontractor_trade(doc)
     _auto_fill_subcontractor_contact(doc)
     _auto_fill_project_contract_fields(doc)
 

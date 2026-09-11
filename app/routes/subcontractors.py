@@ -90,6 +90,7 @@ def _money_label(value):
 
 def _subcontractor_list_row(sub):
     summary = get_subcontractor_coi_summary(sub)
+    status = "CURRENT" if summary.status == "VALID" else summary.status
 
     return {
         "subcontractor": sub,
@@ -100,14 +101,8 @@ def _subcontractor_list_row(sub):
             if summary.expiration
             else "Not available"
         ),
-        "coverage": (
-            _money_label(summary.coverage)
-            if summary.has_coverage
-            else "Not available"
-        ),
-        "status": summary.status,
+        "status": status,
         "project_count": len(sub.projects),
-        "document_count": len(sub.documents),
     }
 
 
@@ -131,12 +126,12 @@ def _coverage_gap_label(current_coverage, required_coverage):
 
 def _doc_status_label(status):
     if status == "analyzed":
-        return "ANALYZED"
+        return "CURRENT"
 
     if status == "failed":
-        return "FAILED"
+        return "NEEDS REVIEW"
 
-    return "PROCESSING"
+    return "CHECKING"
 
 
 def _coi_document_view_model(doc):
@@ -490,7 +485,7 @@ def list_subcontractors():
     ]
 
     valid_statuses = {
-        "VALID",
+        "CURRENT",
         "EXPIRED",
         "MISSING",
         "CHECKING",

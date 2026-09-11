@@ -1,5 +1,6 @@
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ.setdefault("SECRET_KEY", "test-secret")
@@ -71,6 +72,114 @@ class PlanCatalogTest(unittest.TestCase):
             follow_redirects=True,
         )
 
+    def test_public_homepage_shows_core_message_and_navigation(self):
+        response = self.client.get("/")
+        body = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Can this subcontractor work today?", body)
+        self.assertIn(
+            "and instantly see who is Ready or Blocked",
+            body,
+        )
+        self.assertIn(
+            "without spreadsheets and",
+            body,
+        )
+        self.assertIn("manual follow-up.", body)
+        self.assertIn("Get Started", body)
+        self.assertIn("/subscribe", body)
+        self.assertIn("Log In", body)
+        self.assertIn("/login", body)
+        self.assertIn("How BuildSure Works", body)
+        self.assertIn("Apex Concrete", body)
+        self.assertIn("READY", body)
+        self.assertIn("Summit Drywall", body)
+        self.assertIn("BLOCKED", body)
+        self.assertNotIn("SubManage", body)
+
+    def test_public_header_is_consistent_across_public_pages(self):
+        expected_links = (
+            'href="/"',
+            'href="/#how-it-works"',
+            'href="/subscribe"',
+            'href="/login"',
+            'class="public-button public-button-primary" href="/subscribe"',
+        )
+
+        for path in ("/", "/subscribe", "/register?plan=STARTER"):
+            with self.subTest(path=path):
+                body = self.client.get(path).get_data(as_text=True)
+                for link in expected_links:
+                    self.assertIn(link, body)
+
+    def test_public_pricing_uses_plan_selection_without_card_email_inputs(self):
+        response = self.client.get("/subscribe")
+        body = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Choose Your BuildSure Plan", body)
+        self.assertIn("Simple compliance workflows for General Contractors.", body)
+        self.assertIn("Recommended", body)
+        self.assertIn("Choose Starter", body)
+        self.assertIn("Choose Professional", body)
+        self.assertIn("Contact Sales", body)
+        self.assertNotIn('name="email"', body)
+        self.assertNotIn("No automated billing is active yet", body)
+
+    def test_public_pricing_renders_configured_self_service_prices(self):
+        with patch.dict(
+            os.environ,
+            {
+                "BUILDSURE_STARTER_MONTHLY_PRICE_CENTS": "9900",
+                "BUILDSURE_PROFESSIONAL_MONTHLY_PRICE_CENTS": "39900",
+            },
+        ):
+            response = self.client.get("/subscribe")
+            body = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("$99 / month", body)
+        self.assertIn("$399 / month", body)
+        self.assertIn("Contact sales", body)
+
+    def test_public_pricing_selects_starter_and_professional_for_register(self):
+        token = self.csrf_token("/subscribe")
+
+        starter = self.client.post(
+            "/subscribe",
+            data={
+                "plan_key": STARTER,
+                "csrf_token": token,
+            },
+        )
+
+        token = self.csrf_token("/subscribe")
+        professional = self.client.post(
+            "/subscribe",
+            data={
+                "plan_key": PROFESSIONAL,
+                "csrf_token": token,
+            },
+        )
+
+        self.assertEqual(starter.status_code, 302)
+        self.assertIn("/register", starter.location)
+        self.assertIn("plan=STARTER", starter.location)
+        self.assertEqual(professional.status_code, 302)
+        self.assertIn("/register", professional.location)
+        self.assertIn("plan=PROFESSIONAL", professional.location)
+
+    def test_register_with_selected_plan_shows_checkout_context(self):
+        response = self.client.get("/register?plan=PROFESSIONAL")
+        body = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Create your BuildSure account.", body)
+        self.assertIn("Selected plan: Professional", body)
+        self.assertIn("Company Name", body)
+        self.assertIn("Continue to Checkout", body)
+
     def test_catalog_matches_capacity_registry_and_has_stable_order(self):
         catalog = get_plan_catalog()
 
@@ -137,13 +246,23 @@ class PlanCatalogTest(unittest.TestCase):
             self.assertTrue(entry.all_tools)
             self.assertTrue(entry.unlimited_users)
 
-    def test_self_service_and_price_labels_are_explicit_placeholders(self):
+    def test_self_service_price_labels_use_configured_values_with_safe_fallback(self):
         self.assertTrue(is_self_service_plan(STARTER))
         self.assertTrue(is_self_service_plan(PROFESSIONAL))
         self.assertFalse(is_self_service_plan(ENTERPRISE))
         self.assertEqual(format_plan_price(STARTER), "Contact BuildSure")
         self.assertEqual(format_plan_price(PROFESSIONAL), "Contact BuildSure")
         self.assertEqual(format_plan_price(ENTERPRISE), "Contact sales")
+        with patch.dict(
+            os.environ,
+            {
+                "BUILDSURE_STARTER_MONTHLY_PRICE_CENTS": "9900",
+                "BUILDSURE_PROFESSIONAL_MONTHLY_PRICE_CENTS": "39900",
+            },
+        ):
+            self.assertEqual(format_plan_price(STARTER), "$99 / month")
+            self.assertEqual(format_plan_price(PROFESSIONAL), "$399 / month")
+            self.assertEqual(format_plan_price(ENTERPRISE), "Contact sales")
 
     def test_subscribe_template_uses_catalog_without_exposing_lookup_keys(self):
         self.login()

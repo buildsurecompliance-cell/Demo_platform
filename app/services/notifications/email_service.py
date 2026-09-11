@@ -2,6 +2,7 @@ import os
 import logging
 
 import requests
+from flask import current_app, has_app_context
 
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,21 @@ def send_email_reminder(
     api_key = os.environ.get(
         "RESEND_API_KEY"
     )
+    from_email = "BuildSure <onboarding@resend.dev>"
+    if has_app_context():
+        from_email = current_app.config.get(
+            "RESEND_FROM_EMAIL",
+            from_email,
+        )
+
+    if (
+        has_app_context()
+        and current_app.config.get("ENV") == "production"
+        and "onboarding@resend.dev" in from_email
+    ):
+        logger.warning(
+            "RESEND_FROM_EMAIL is using the development sender in production"
+        )
 
     if not api_key:
         logger.warning(
@@ -30,7 +46,7 @@ def send_email_reminder(
 
     try:
         payload = {
-            "from": "BuildSure <onboarding@resend.dev>",
+            "from": from_email,
             "to": [to_email],
             "subject": subject,
             "html": html_message or f"<p>{message}</p>",

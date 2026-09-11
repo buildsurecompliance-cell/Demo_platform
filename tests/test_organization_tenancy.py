@@ -115,15 +115,21 @@ class OrganizationTenancyTest(unittest.TestCase):
         return match.group(1).decode()
 
     def test_register_creates_default_organization_and_owner_membership(self):
-        token = self.csrf_token("/register")
-        response = self.client.post(
-            "/register",
-            data={
-                "email": "new-owner@example.com",
-                "password": "password123",
-                "csrf_token": token,
-            },
-        )
+        token = self.csrf_token("/register?plan=STARTER")
+        with patch(
+            "app.routes.auth.create_checkout_session",
+            return_value={"url": "https://checkout.example.test/session"},
+        ):
+            response = self.client.post(
+                "/register",
+                data={
+                    "email": "new-owner@example.com",
+                    "password": "password123",
+                    "company_name": "New Owner Co",
+                    "plan_key": "STARTER",
+                    "csrf_token": token,
+                },
+            )
 
         self.assertEqual(response.status_code, 302)
 
@@ -952,10 +958,10 @@ class OrganizationTenancyTest(unittest.TestCase):
             db.session.rollback()
 
     def test_register_rolls_back_if_organization_creation_fails(self):
-        token = self.csrf_token("/register")
+        token = self.csrf_token("/register?plan=STARTER")
 
         with patch(
-            "app.routes.auth.create_default_organization_for_user",
+            "app.routes.auth.create_checkout_organization_for_user",
             side_effect=RuntimeError("membership failed"),
         ):
             response = self.client.post(
@@ -963,6 +969,8 @@ class OrganizationTenancyTest(unittest.TestCase):
                 data={
                     "email": "rollback@example.com",
                     "password": "password123",
+                    "company_name": "Rollback Co",
+                    "plan_key": "STARTER",
                     "csrf_token": token,
                 },
             )

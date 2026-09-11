@@ -3,7 +3,6 @@
 
 {% set project_name = form_data.get('name', '') if form_data else '' %}
 {% set end_date = form_data.get('end_date', '') if form_data else '' %}
-{% set selected_doc_type = form_data.get('doc_type', project_document_types[0]) if form_data else project_document_types[0] %}
 
 <div class="form-shell">
 
@@ -83,37 +82,6 @@
                         placeholder="Example: 3000000">
                 </div>
                 <div class="field-help">Use only when Custom amount is selected. Empty or zero means no minimum.</div>
-            </div>
-        </section>
-
-        <section class="form-card">
-            <h4>Project Requirements (optional)</h4>
-            <p class="field-help">
-                Upload a Contract, Scope, or Owner Requirements document. BuildSure analyzes Contracts automatically.
-            </p>
-
-            <div class="form-grid">
-                <div class="form-field">
-                    <label for="doc_type">Requirement Type</label>
-                    <select id="doc_type" name="doc_type" class="form-select">
-                        {% for document_type in project_document_types %}
-                        <option value="{{ document_type }}" {% if selected_doc_type == document_type %}selected{% endif %}>
-                            {{ document_type }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="form-field">
-                    <label for="documents">Upload Project Documents</label>
-                    <input
-                        type="file"
-                        id="documents"
-                        name="documents"
-                        class="form-control"
-                        multiple>
-                    <div class="field-help">Optional. Scope and Owner Requirements are stored for project context.</div>
-                </div>
             </div>
         </section>
 

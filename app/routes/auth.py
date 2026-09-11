@@ -30,6 +30,7 @@ from app.security import (
 )
 from app.services.organizations import (
     can_manage_members,
+    create_checkout_organization_for_user,
     create_default_organization_for_user,
     get_current_membership,
     get_current_organization,
@@ -48,8 +49,12 @@ from app.services.plan_catalog import (
     format_plan_price,
     get_plan_catalog,
 )
+from app.services.stripe_price_mapping import StripePriceMappingError
 from app.services.subscription_service import get_access_decision
 from app.services.stripe_service import (
+    StripeConfigurationError,
+    StripeOperationError,
+    create_checkout_session,
     is_stripe_checkout_configured,
     is_stripe_portal_configured,
 )
@@ -71,9 +76,21 @@ logger = logging.getLogger(__name__)
 def home():
 
     if current_user.is_authenticated:
-        return redirect(url_for("dashboard.dashboard"))
+        organization = get_current_organization()
 
-    return redirect(url_for("auth.login"))
+        if not organization:
+            return redirect(url_for("auth.organization_required"))
+
+        if get_access_decision(organization).allowed:
+            return redirect(url_for("dashboard.dashboard"))
+
+        return redirect(url_for("auth.subscribe"))
+
+    return render_template(
+        "landing.html",
+        plans=get_plan_catalog(),
+        format_plan_price=format_plan_price,
+    )
 
 
 # ==========================
@@ -207,23 +224,13 @@ def subscribe():
 
     if request.method == "POST":
 
-        email = request.form.get(
-            "email",
-            ""
-        ).lower().strip()
+        plan_key = request.form.get("plan_key", "").strip().upper()
 
-        if not email:
+        try:
+            normalized_plan_key = validate_plan_key(plan_key)
+        except ValueError:
             flash(
-                "Email is required.",
-                "danger"
-            )
-            return redirect(
-                url_for("auth.subscribe")
-            )
-
-        if not EMAIL_REGEX.match(email):
-            flash(
-                "Invalid email address.",
+                "Choose a valid plan to continue.",
                 "danger"
             )
             return redirect(
@@ -238,7 +245,7 @@ def subscribe():
         return redirect(
             url_for(
                 "auth.register",
-                email=email
+                plan=normalized_plan_key,
             )
         )
 
@@ -251,7 +258,8 @@ def subscribe():
         "subscribe.html",
         email_prefill=email_prefill,
         organization=None,
-        plans=[],
+        plans=get_plan_catalog(),
+        format_plan_price=format_plan_price,
     )
 
 
@@ -270,6 +278,11 @@ def register():
         "email",
         ""
     ).lower().strip()
+    selected_plan_key = (
+        request.args.get("plan")
+        or request.form.get("plan_key")
+        or ""
+    ).strip().upper()
     invitation_token = (
         request.args.get("invitation_token")
         or request.form.get("invitation_token")
@@ -284,6 +297,11 @@ def register():
             abort(404)
 
         email_prefill = invitation.email
+    else:
+        try:
+            selected_plan_key = validate_plan_key(selected_plan_key)
+        except ValueError:
+            return redirect(url_for("auth.subscribe"))
 
     if request.method == "POST":
 
@@ -308,6 +326,7 @@ def register():
                 "register.html",
                 email_prefill=email,
                 invitation_token=invitation_token,
+                selected_plan_key=selected_plan_key,
             )
 
         if not EMAIL_REGEX.match(email):
@@ -321,6 +340,7 @@ def register():
                 "register.html",
                 email_prefill=email,
                 invitation_token=invitation_token,
+                selected_plan_key=selected_plan_key,
             )
 
         existing_user = User.query.filter_by(
@@ -338,6 +358,7 @@ def register():
                 "register.html",
                 email_prefill=email,
                 invitation_token=invitation_token,
+                selected_plan_key=selected_plan_key,
             )
 
         if invitation and normalize_email(email) != invitation.email:
@@ -351,6 +372,7 @@ def register():
                 "register.html",
                 email_prefill=invitation.email,
                 invitation_token=invitation_token,
+                selected_plan_key=selected_plan_key,
             )
 
         if len(password) < 8:
@@ -364,9 +386,27 @@ def register():
                 "register.html",
                 email_prefill=email,
                 invitation_token=invitation_token,
+                selected_plan_key=selected_plan_key,
             )
 
         try:
+            company_name = (
+                request.form.get("company_name")
+                or ""
+            ).strip()
+
+            if not invitation and not company_name:
+                flash(
+                    "Company name is required",
+                    "danger"
+                )
+
+                return render_template(
+                    "register.html",
+                    email_prefill=email,
+                    invitation_token=invitation_token,
+                    selected_plan_key=selected_plan_key,
+                )
 
             new_user = User(
                 email=email,
@@ -379,7 +419,11 @@ def register():
             db.session.flush()
 
             if not invitation:
-                create_default_organization_for_user(new_user)
+                create_checkout_organization_for_user(
+                    new_user,
+                    company_name,
+                    selected_plan_key,
+                )
 
             db.session.commit()
 
@@ -402,6 +446,7 @@ def register():
                 "register.html",
                 email_prefill=email,
                 invitation_token=invitation_token,
+                selected_plan_key=selected_plan_key,
             )
 
         if invitation:
@@ -422,19 +467,43 @@ def register():
                 )
             )
 
-        flash(
-            "Account created successfully! You can now log in.",
-            "success"
+        login_user(
+            new_user,
+            remember=False,
         )
 
-        return redirect(
-            url_for("auth.login")
-        )
+        organization = get_current_organization()
+
+        try:
+            checkout_session = create_checkout_session(
+                organization,
+                plan_key=selected_plan_key,
+                owner_user=current_user,
+            )
+            db.session.commit()
+            return redirect(_object_value(checkout_session, "url"))
+        except (
+            StripeConfigurationError,
+            StripeOperationError,
+            StripePriceMappingError,
+        ) as error:
+            db.session.rollback()
+            logger.warning(
+                "Checkout start after registration failed user_id=%s error_type=%s",
+                new_user.id,
+                error.__class__.__name__,
+            )
+            flash(
+                "Account created. Checkout is not available right now; complete your subscription from Plans.",
+                "warning",
+            )
+            return redirect(url_for("auth.subscribe"))
 
     return render_template(
         "register.html",
         email_prefill=email_prefill,
         invitation_token=invitation_token,
+        selected_plan_key=selected_plan_key,
     )
 
 
@@ -508,6 +577,10 @@ def login():
             next_page = request.args.get(
                 "next"
             )
+            organization = get_current_organization()
+
+            if organization and not get_access_decision(organization).allowed:
+                return redirect(url_for("auth.subscribe"))
 
             return redirect(
                 safe_redirect_target(next_page)
@@ -540,6 +613,13 @@ def organization_required():
     return render_template(
         "organization_required.html"
     )
+
+
+def _object_value(obj, key, default=None):
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+
+    return getattr(obj, key, default)
 
 
 # ==========================

@@ -165,13 +165,9 @@ class BillingStatusTest(unittest.TestCase):
             subscription = organization.subscription
             subscription.status = STATUS_ACTIVE
             subscription.cancel_at_period_end = False
-            subscription.current_period_end = datetime(
-                2026,
-                9,
-                6,
-                tzinfo=timezone.utc,
-            )
-            subscription.cancel_at = datetime(2026, 9, 6, tzinfo=timezone.utc)
+            cancellation_date = datetime.now(timezone.utc) + timedelta(days=14)
+            subscription.current_period_end = cancellation_date
+            subscription.cancel_at = cancellation_date
             db.session.commit()
 
         self.login_session(self.owner_id)
@@ -186,7 +182,7 @@ class BillingStatusTest(unittest.TestCase):
         self.assertIn("Scheduled cancellation", body)
         self.assertIn("Yes", body)
         self.assertIn("Cancellation date", body)
-        self.assertIn("2026-09-06", body)
+        self.assertIn(cancellation_date.strftime("%Y-%m-%d"), body)
         self.assertIn("Operational access", body)
         self.assertIn("Allowed", body)
         self.assertNotIn("Cancel at period end", body)

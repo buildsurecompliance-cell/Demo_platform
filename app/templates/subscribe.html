@@ -1,191 +1,343 @@
 {% extends "base.html" %}
 {% block content %}
 <style>
-    body {
-        background: #121212;
-        color: #f8f9fa;
+    .pricing-shell {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+    }
+
+    .public-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 54px;
+    }
+
+    .public-brand {
+        color: #0f172a;
+        font-size: 1.15rem;
+        font-weight: 800;
+        text-decoration: none;
+    }
+
+    .public-links {
+        align-items: center;
+        display: flex;
+        gap: 18px;
+    }
+
+    .public-links a {
+        color: #475569;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .pricing-hero {
+        margin-bottom: 34px;
+        text-align: center;
+    }
+
+    .pricing-eyebrow {
+        color: #2563eb;
+        font-size: .78rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .pricing-title {
+        color: #0f172a;
+        font-size: clamp(2.2rem, 5vw, 3.6rem);
+        font-weight: 850;
+        letter-spacing: 0;
+        line-height: 1.05;
+        margin: 10px 0 12px;
+    }
+
+    .pricing-copy {
+        color: #64748b;
+        font-size: 1.08rem;
+        line-height: 1.55;
+        margin: 0 auto;
+        max-width: 620px;
+    }
+
+    .plan-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        margin: 34px 0;
     }
 
     .plan-card {
-        background-color: #1e1e1e;
-        color: #f8f9fa;
-        border: 1px solid #2d3748;
+        background: #fff;
+        border: 1px solid #e2e8f0;
         border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .06);
+        display: flex;
+        flex-direction: column;
         min-height: 100%;
+        padding: 24px;
+        position: relative;
+    }
+
+    .plan-card.recommended {
+        border-color: #2563eb;
+        box-shadow: 0 16px 45px rgba(37, 99, 235, .14);
     }
 
     .plan-card.current {
-        border-color: #28a745;
-        box-shadow: 0 0 0 1px rgba(40, 167, 69, .35);
+        border-color: #16a34a;
     }
 
-    .plan-card .list-group-item {
-        background-color: #1e1e1e;
-        border: none;
-        color: #f8f9fa;
-        padding-left: 0;
-        padding-right: 0;
+    .plan-badge {
+        background: #dbeafe;
+        border-radius: 999px;
+        color: #1e40af;
+        display: inline-flex;
+        font-size: .75rem;
+        font-weight: 850;
+        padding: 5px 10px;
     }
 
-    .cta-btn {
-        background: linear-gradient(90deg, #28a745, #218838);
-        border: none;
+    .plan-title-row {
+        align-items: flex-start;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .plan-card h2 {
+        color: #0f172a;
+        font-size: 1.35rem;
+        font-weight: 850;
+        margin: 0;
+    }
+
+    .plan-description {
+        color: #64748b;
+        min-height: 54px;
+    }
+
+    .plan-price {
+        color: #0f172a;
+        font-size: 1.3rem;
+        font-weight: 850;
+        margin: 6px 0 18px;
+    }
+
+    .plan-list {
+        list-style: none;
+        margin: 0 0 24px;
+        padding: 0;
+    }
+
+    .plan-list li {
+        border-top: 1px solid #e2e8f0;
+        color: #334155;
+        padding: 11px 0;
+    }
+
+    .plan-action {
+        margin-top: auto;
+    }
+
+    .public-button {
+        align-items: center;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        display: inline-flex;
+        font-weight: 800;
+        justify-content: center;
+        min-height: 44px;
+        padding: 10px 16px;
+        text-decoration: none;
+        width: 100%;
+    }
+
+    .public-button-primary {
+        background: #2563eb;
         color: #fff;
     }
 
-    .cta-btn:hover {
-        background: linear-gradient(90deg, #218838, #28a745);
-        color: #fff;
+    .public-button-secondary {
+        background: #fff;
+        border-color: #cbd5e1;
+        color: #334155;
     }
 
-    .muted-panel {
-        background: #1e1e1e;
-        border: 1px solid #2d3748;
+    .public-button-disabled {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #64748b;
+        cursor: default;
+    }
+
+    .status-panel {
+        background: #fff;
+        border: 1px solid #e2e8f0;
         border-radius: 12px;
+        margin-bottom: 26px;
+        padding: 20px;
+    }
+
+    @media (max-width: 900px) {
+        .plan-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .public-nav,
+        .public-links {
+            align-items: flex-start;
+            flex-direction: column;
+        }
     }
 </style>
 
-<div class="container mt-5">
+<main class="pricing-shell">
+    {% if not current_user.is_authenticated %}
+    {% include "_public_header.html" %}
+    {% endif %}
+
+    <section class="pricing-hero">
+        <p class="pricing-eyebrow">BuildSure pricing</p>
+        <h1 class="pricing-title">
+            {% if current_user.is_authenticated %}
+            Plans
+            {% else %}
+            Choose Your BuildSure Plan
+            {% endif %}
+        </h1>
+        <p class="pricing-copy">
+            {% if current_user.is_authenticated %}
+            Choose the capacity plan for {{ organization.name }}. Checkout starts through Stripe, and access updates after billing confirmation.
+            {% else %}
+            Simple compliance workflows for General Contractors.
+            {% endif %}
+        </p>
+    </section>
+
     {% if current_user.is_authenticated %}
-    <div class="text-center mb-5">
-        <h1 class="display-5 fw-bold">Plans</h1>
-        <p class="text-muted mb-1">
-            Choose the capacity plan for {{ organization.name }}.
-        </p>
-        <p class="text-muted">
-            Checkout starts through Stripe. BuildSure updates access after billing confirmation.
-        </p>
-    </div>
-
-    {% if not stripe_checkout_configured and not can_change_plan %}
-    <div class="alert alert-warning">
-        Only the Organization Owner can select the plan. You can still review the available plans.
-    </div>
-    {% elif stripe_checkout_configured and not can_manage_billing %}
-    <div class="alert alert-warning">
-        Only Organization Owners and Admins can manage billing. You can still review the available plans.
-    </div>
-    {% endif %}
-
-    {% if not stripe_checkout_configured %}
-    <div class="alert alert-info">
-        Online checkout is not configured for this environment. Contact BuildSure to change plans.
-    </div>
-    {% endif %}
-
-    {% if subscription_access %}
-    <div class="muted-panel p-4 mb-5">
-        <h2 class="h5 fw-bold">Subscription Status</h2>
-        <p class="mb-1">
-            Status: {{ subscription_access.status|replace('_', ' ')|title }}
-        </p>
-        {% if subscription_access.trial_end %}
-        <p class="mb-1">
-            Trial ends: {{ subscription_access.trial_end.strftime('%Y-%m-%d') }}
-        </p>
-        {% endif %}
-        {% if subscription_access.current_period_end %}
-        <p class="mb-1">
-            Current period ends: {{ subscription_access.current_period_end.strftime('%Y-%m-%d') }}
-        </p>
-        {% endif %}
-        {% if subscription_access.cancellation_scheduled %}
-        <p class="mb-0">
-            Cancellation scheduled{% if subscription_access.cancel_at %}: {{ subscription_access.cancel_at.strftime('%Y-%m-%d') }}{% endif %}.
-        </p>
-        {% endif %}
-        {% if stripe_portal_configured and has_stripe_customer and can_manage_billing %}
-        <div class="d-flex gap-2 flex-wrap mt-3">
-        <a class="btn btn-outline-light" href="{{ url_for('billing.status') }}">
-            Billing Status
-        </a>
-        <form method="POST" action="{{ url_for('billing.create_portal') }}">
-            {{ csrf_input() }}
-            <button class="btn btn-outline-light" type="submit">
-                Open Billing Portal
-            </button>
-        </form>
+        {% if not stripe_checkout_configured and not can_change_plan %}
+        <div class="alert alert-warning">
+            Only the Organization Owner can select the plan. You can still review the available plans.
         </div>
-        {% elif can_manage_billing %}
-        <div class="mt-3">
-            <a class="btn btn-outline-light" href="{{ url_for('billing.status') }}">
-                Billing Status
-            </a>
+        {% elif stripe_checkout_configured and not can_manage_billing %}
+        <div class="alert alert-warning">
+            Only Organization Owners and Admins can manage billing. You can still review the available plans.
         </div>
         {% endif %}
-    </div>
-    {% endif %}
 
-    <div class="row g-4 mb-5">
-        {% for plan in plans %}
-        <div class="col-md-4">
-            <div class="card plan-card {% if plan.is_current %}current{% endif %}">
-                <div class="card-body d-flex flex-column">
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                        <h2 class="h4 fw-bold mb-0">{{ plan.display_name }}</h2>
-                        {% if plan.plan_key == current_plan.key %}
-                        <span class="badge bg-success">Current Plan</span>
-                        {% endif %}
-                    </div>
-                    <p class="text-muted">{{ plan.description }}</p>
-                    <p class="h5 fw-bold">{{ format_plan_price(plan.plan_key) }}</p>
+        {% if not stripe_checkout_configured %}
+        <div class="alert alert-info">
+            Online checkout is not configured for this environment. Contact BuildSure to change plans.
+        </div>
+        {% endif %}
 
-                    <ul class="list-group list-group-flush mb-4">
-                        <li class="list-group-item">
-                            {% if plan.max_projects is none %}
-                            Unlimited projects
-                            {% else %}
-                            Up to {{ plan.max_projects }} projects
-                            {% endif %}
-                        </li>
-                        <li class="list-group-item">
-                            {% if plan.max_subcontractors is none %}
-                            Unlimited subcontractors
-                            {% else %}
-                            Up to {{ plan.max_subcontractors }} subcontractors
-                            {% endif %}
-                        </li>
-                        <li class="list-group-item">
-                            Unlimited team members
-                        </li>
-                        <li class="list-group-item">
-                            All BuildSure tools
-                        </li>
-                    </ul>
-
-                    <div class="mt-auto">
-                        {% if plan.plan_key == current_plan.key %}
-                        <button class="btn btn-outline-success w-100" type="button" disabled>
-                            Current Plan
-                        </button>
-                        {% elif not plan.self_service %}
-                        <button class="btn btn-outline-light w-100" type="button" disabled>
-                            {{ plan.call_to_action }}
-                        </button>
-                        {% elif stripe_checkout_configured and can_manage_billing %}
-                        <form method="POST" action="{{ url_for('billing.create_checkout', plan_key=plan.plan_key) }}">
-                            {{ csrf_input() }}
-                            <button class="btn cta-btn w-100" type="submit">
-                                {{ plan.call_to_action }}
-                            </button>
-                        </form>
-                        {% elif stripe_checkout_configured %}
-                        <button class="btn btn-outline-light w-100" type="button" disabled>
-                            Owner or Admin Only
-                        </button>
-                        {% else %}
-                        <button class="btn btn-outline-light w-100" type="button" disabled>
-                            Checkout Unavailable
-                        </button>
-                        {% endif %}
-                    </div>
-                </div>
+        {% if subscription_access %}
+        <section class="status-panel">
+            <h2 class="h5 fw-bold">Subscription Status</h2>
+            <p class="mb-1">Status: {{ subscription_access.status|replace('_', ' ')|title }}</p>
+            {% if subscription_access.trial_end %}
+            <p class="mb-1">Trial ends: {{ subscription_access.trial_end.strftime('%Y-%m-%d') }}</p>
+            {% endif %}
+            {% if subscription_access.current_period_end %}
+            <p class="mb-1">Current period ends: {{ subscription_access.current_period_end.strftime('%Y-%m-%d') }}</p>
+            {% endif %}
+            {% if subscription_access.cancellation_scheduled %}
+            <p class="mb-0">Cancellation scheduled{% if subscription_access.cancel_at %}: {{ subscription_access.cancel_at.strftime('%Y-%m-%d') }}{% endif %}.</p>
+            {% endif %}
+            {% if stripe_portal_configured and has_stripe_customer and can_manage_billing %}
+            <div class="d-flex gap-2 flex-wrap mt-3">
+                <a class="btn btn-outline-secondary" href="{{ url_for('billing.status') }}">Billing Status</a>
+                <form method="POST" action="{{ url_for('billing.create_portal') }}">
+                    {{ csrf_input() }}
+                    <button class="btn btn-outline-secondary" type="submit">Open Billing Portal</button>
+                </form>
             </div>
-        </div>
-        {% endfor %}
-    </div>
+            {% elif can_manage_billing %}
+            <div class="mt-3">
+                <a class="btn btn-outline-secondary" href="{{ url_for('billing.status') }}">Billing Status</a>
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
+    {% endif %}
 
-    <div class="muted-panel p-4 mb-5">
+    <section class="plan-grid" aria-label="BuildSure plans">
+        {% for plan in plans %}
+        <article class="plan-card {% if plan.plan_key == 'PROFESSIONAL' %}recommended{% endif %} {% if current_user.is_authenticated and plan.plan_key == current_plan.key %}current{% endif %}">
+            <div class="plan-title-row">
+                <h2>{{ plan.display_name }}</h2>
+                {% if plan.plan_key == 'PROFESSIONAL' %}
+                <span class="plan-badge">Recommended</span>
+                {% elif current_user.is_authenticated and plan.plan_key == current_plan.key %}
+                <span class="plan-badge">Current</span>
+                {% endif %}
+            </div>
+            <p class="plan-description">{{ plan.description }}</p>
+            <p class="plan-price">{{ format_plan_price(plan.plan_key) }}</p>
+
+            <ul class="plan-list">
+                <li>
+                    {% if plan.max_projects is none %}
+                    Unlimited projects
+                    {% else %}
+                    Up to {{ plan.max_projects }} projects
+                    {% endif %}
+                </li>
+                <li>
+                    {% if plan.max_subcontractors is none %}
+                    Unlimited subcontractors
+                    {% else %}
+                    Up to {{ plan.max_subcontractors }} subcontractors
+                    {% endif %}
+                </li>
+                <li>Unlimited team members</li>
+                <li>All BuildSure tools</li>
+            </ul>
+
+            <div class="plan-action">
+                {% if current_user.is_authenticated %}
+                    {% if plan.plan_key == current_plan.key %}
+                    <button class="public-button public-button-disabled" type="button" disabled>Current Plan</button>
+                    {% elif not plan.self_service %}
+                    <button class="public-button public-button-disabled" type="button" disabled>{{ plan.call_to_action }}</button>
+                    {% elif stripe_checkout_configured and can_manage_billing %}
+                    <form method="POST" action="{{ url_for('billing.create_checkout', plan_key=plan.plan_key) }}">
+                        {{ csrf_input() }}
+                        <button class="public-button public-button-primary" type="submit">{{ plan.call_to_action }}</button>
+                    </form>
+                    {% elif stripe_checkout_configured %}
+                    <button class="public-button public-button-disabled" type="button" disabled>Owner or Admin Only</button>
+                    {% else %}
+                    <button class="public-button public-button-disabled" type="button" disabled>Checkout Unavailable</button>
+                    {% endif %}
+                {% else %}
+                    {% if plan.self_service %}
+                    <form method="POST" action="{{ url_for('auth.subscribe') }}">
+                        {{ csrf_input() }}
+                        <input type="hidden" name="plan_key" value="{{ plan.plan_key }}">
+                        <button type="submit" class="public-button {% if plan.plan_key == 'PROFESSIONAL' %}public-button-primary{% else %}public-button-secondary{% endif %}">
+                            Choose {{ plan.display_name }}
+                        </button>
+                    </form>
+                    {% else %}
+                    <button class="public-button public-button-disabled" type="button" disabled>Contact Sales</button>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+
+    {% if current_user.is_authenticated %}
+    <section class="status-panel">
         <h2 class="h5 fw-bold">Current Usage</h2>
         <p class="mb-1">
             Projects: {{ capacity_usage.project_count }}
@@ -203,42 +355,7 @@
             of Unlimited
             {% endif %}
         </p>
-    </div>
-    {% else %}
-    <div class="text-center mb-5">
-        <h1 class="display-4 fw-bold">Create Your BuildSure Account</h1>
-        <p class="text-muted">
-            Start with an Organization workspace for compliance documents, readiness, and team access.
-        </p>
-    </div>
-
-    <div class="row justify-content-center mb-5">
-        <div class="col-md-6">
-            <div class="card plan-card shadow-sm">
-                <div class="card-body">
-                    <h2 class="h4 fw-bold mb-3">Create Account</h2>
-                    <form method="POST" action="{{ url_for('auth.subscribe') }}">
-                        {{ csrf_input() }}
-                        <div class="mb-3">
-                            <label class="form-label">Email</label>
-                            <input
-                                type="email"
-                                class="form-control"
-                                name="email"
-                                value="{{ email_prefill }}"
-                                required>
-                        </div>
-                        <button type="submit" class="btn cta-btn w-100">
-                            Continue
-                        </button>
-                    </form>
-                    <p class="mt-3 text-muted mb-0">
-                        You will choose Organization capacity after account setup. No automated billing is active yet.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </div>
+    </section>
     {% endif %}
-</div>
+</main>
 {% endblock %}

@@ -1,0 +1,9 @@
+<header class="public-nav" aria-label="Public navigation">
+    <a class="public-brand" href="{{ url_for('auth.home') }}">BuildSure</a>
+    <nav class="public-links" aria-label="Primary">
+        <a href="{{ url_for('auth.home') }}#how-it-works">How It Works</a>
+        <a href="{{ url_for('auth.subscribe') }}">Pricing</a>
+        <a href="{{ url_for('auth.login') }}">Log In</a>
+        <a class="public-button public-button-primary" href="{{ url_for('auth.subscribe') }}">Get Started</a>
+    </nav>
+</header>

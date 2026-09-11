@@ -112,66 +112,6 @@ No subcontractors assigned.
 {% endif %}
 </section>
 
-<section class="ux-card" aria-labelledby="project-documents">
-<div class="ux-card-header">
-<div>
-<h2 id="project-documents">Project Documents</h2>
-<p class="ux-help mb-0">Upload and manage files attached to this project.</p>
-</div>
-</div>
-
-<form action="{{ url_for('projects.upload_project_document', project_id=project.id) }}" method="POST" enctype="multipart/form-data" class="form-actions mb-3">
-{{ csrf_input() }}
-<select name="doc_type" class="form-select" aria-label="Project document type">
-{% for doc_type in project_document_types %}
-<option value="{{ doc_type }}">{{ doc_type }}</option>
-{% endfor %}
-</select>
-<input type="file" name="file" class="form-control" aria-label="Upload project document">
-<button type="submit" class="ux-btn ux-btn-secondary">Upload Document</button>
-</form>
-
-{% if document_rows %}
-<div class="ux-table-wrap">
-<table class="ux-table">
-<caption class="ux-sr-only">Project documents</caption>
-<thead>
-<tr>
-<th scope="col">File</th>
-<th scope="col">Type</th>
-<th scope="col">Uploaded</th>
-<th scope="col">Status</th>
-<th scope="col">Actions</th>
-</tr>
-</thead>
-<tbody>
-{% for row in document_rows %}
-{% set doc = row.document %}
-<tr>
-<td><a href="{{ url_for('documents.view_document', doc_id=doc.id) }}">{{ doc.original_name }}</a></td>
-<td>{{ doc.document_type }}</td>
-<td>{{ doc.uploaded_at|format_local_time }}</td>
-<td>{{ status_badge(row.status) }}</td>
-<td>
-<div class="ux-actions">
-<a href="{{ url_for('documents.view_document', doc_id=doc.id) }}" class="ux-btn ux-btn-primary">Open</a>
-<a href="{{ url_for('documents.download_document', doc_id=doc.id) }}" class="ux-btn ux-btn-secondary">Download</a>
-<form action="{{ url_for('documents.delete_document', doc_id=doc.id) }}" method="POST" onsubmit="return confirm('Delete this document?');">
-{{ csrf_input() }}
-<button class="ux-btn ux-btn-danger" type="submit">Delete</button>
-</form>
-</div>
-</td>
-</tr>
-{% endfor %}
-</tbody>
-</table>
-</div>
-{% else %}
-<div class="ux-empty">No project documents uploaded.</div>
-{% endif %}
-</section>
-
 </div>
 
 {% endblock %}
