@@ -220,6 +220,10 @@
             Simple compliance workflows for General Contractors.
             {% endif %}
         </p>
+        {% if not current_user.is_authenticated %}
+        <a class="btn btn-primary mt-3" href="{{ url_for('auth.register', trial=1) }}">Start Your 14-Day Free Trial</a>
+        <p class="pricing-copy">No credit card required.</p>
+        {% endif %}
     </section>
 
     {% if current_user.is_authenticated %}
@@ -304,7 +308,7 @@
 
             <div class="plan-action">
                 {% if current_user.is_authenticated %}
-                    {% if plan.plan_key == current_plan.key %}
+                    {% if not internal_trial and plan.plan_key == current_plan.key %}
                     <button class="public-button public-button-disabled" type="button" disabled>Current Plan</button>
                     {% elif not plan.self_service %}
                     <button class="public-button public-button-disabled" type="button" disabled>{{ plan.call_to_action }}</button>

@@ -14,9 +14,11 @@ from app.services.stripe_service import (
 )
 from app.services.subscription_service import (
     PROVIDER_STRIPE,
+    STATUS_ACTIVE,
     STATUS_CANCELED,
     VALID_SUBSCRIPTION_STATUSES,
     get_or_create_subscription,
+    is_internal_trial,
 )
 
 
@@ -205,6 +207,13 @@ def apply_stripe_subscription_snapshot(
             _link_event(billing_event, organization, subscription)
             return decision
 
+    if is_internal_trial(subscription) and snapshot.status != STATUS_ACTIVE:
+        if snapshot.event_created_at and snapshot.event_id:
+            subscription.stripe_event_created_at = snapshot.event_created_at
+            subscription.stripe_event_id = snapshot.event_id
+        _link_event(billing_event, organization, subscription)
+        return decision
+
     status_before = subscription.status
     plan_before = organization.plan_key
 
@@ -297,6 +306,12 @@ def apply_stripe_subscription_deleted_snapshot(
         event_created_at=event_created_at,
     )
     if not decision.should_apply:
+        _link_event(billing_event, organization, subscription)
+        return decision
+
+    if is_internal_trial(subscription):
+        subscription.stripe_event_created_at = snapshot.event_created_at
+        subscription.stripe_event_id = snapshot.event_id
         _link_event(billing_event, organization, subscription)
         return decision
 

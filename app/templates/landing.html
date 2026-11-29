@@ -231,9 +231,10 @@
                 manual follow-up.
             </p>
             <div class="public-actions">
-                <a class="public-button public-button-primary" href="{{ url_for('auth.subscribe') }}">Get Started</a>
+                <a class="public-button public-button-primary" href="{{ url_for('auth.register', trial=1) }}">Start Your 14-Day Free Trial</a>
                 <a class="public-button public-button-secondary" href="{{ url_for('auth.login') }}">Log In</a>
             </div>
+            <p>No credit card required.</p>
         </div>
 
         <aside class="status-panel" aria-label="Sample subcontractor readiness">

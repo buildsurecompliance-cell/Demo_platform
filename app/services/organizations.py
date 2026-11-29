@@ -28,6 +28,7 @@ from app.services.subscription_service import (
     STATUS_ACTIVE,
     STATUS_INCOMPLETE,
     get_or_create_subscription,
+    start_trial,
 )
 
 
@@ -99,7 +100,7 @@ def create_default_organization_for_user(user, role=ROLE_OWNER):
     return organization
 
 
-def create_checkout_organization_for_user(user, company_name, plan_key):
+def create_checkout_organization_for_user(user, company_name, plan_key, *, free_trial=False):
     organization = Organization(
         name=(company_name or "").strip()
     )
@@ -117,11 +118,14 @@ def create_checkout_organization_for_user(user, company_name, plan_key):
     organization.plan_key = plan_key
     user.last_active_organization_id = organization.id
 
-    get_or_create_subscription(
+    subscription = get_or_create_subscription(
         organization,
         status=STATUS_INCOMPLETE,
-        provider=PROVIDER_STRIPE,
+        provider=PROVIDER_INTERNAL if free_trial else PROVIDER_STRIPE,
     )
+    if free_trial:
+        now = datetime.now(timezone.utc)
+        start_trial(subscription, trial_start=now, trial_end=now + timedelta(days=14))
 
     return organization
 

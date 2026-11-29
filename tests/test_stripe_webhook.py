@@ -1,7 +1,7 @@
 import os
 import unittest
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
@@ -31,6 +31,7 @@ from app.services.subscription_service import (
     STATUS_CANCELED,
     STATUS_INACTIVE,
     STATUS_PAST_DUE,
+    start_trial,
 )
 
 
@@ -84,6 +85,30 @@ class StripeWebhookRouteTest(unittest.TestCase):
                 data=b"{}",
                 headers={"Stripe-Signature": "sig_test"},
             )
+
+    def test_incomplete_stripe_checkout_preserves_trial_until_active_snapshot(self):
+        with self.app.app_context():
+            subscription = db.session.get(Subscription, self.subscription_id)
+            now = datetime.now(timezone.utc)
+            start_trial(subscription, trial_start=now, trial_end=now + timedelta(days=14))
+            db.session.commit()
+            trial_end = subscription.trial_end
+
+        response = self.post_event(self.subscription_event(status="incomplete"))
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            subscription = db.session.get(Subscription, self.subscription_id)
+            self.assertEqual((subscription.provider, subscription.status), ("internal", "trialing"))
+            self.assertEqual(subscription.trial_end, trial_end)
+
+        response = self.post_event(self.subscription_event(
+            event_id="evt_trial_converted", created=1710000200,
+        ))
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            subscription = db.session.get(Subscription, self.subscription_id)
+            self.assertEqual((subscription.provider, subscription.status), ("stripe", "active"))
+            self.assertEqual(subscription.organization.plan_key, PLAN_PROFESSIONAL)
 
     def subscription_event(
         self,

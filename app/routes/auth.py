@@ -40,6 +40,7 @@ from app.services.organizations import (
     resolve_active_organization,
 )
 from app.services.plan_capacity import (
+    PLAN_STARTER,
     get_organization_plan,
     get_organization_usage,
     set_organization_plan,
@@ -50,7 +51,7 @@ from app.services.plan_catalog import (
     get_plan_catalog,
 )
 from app.services.stripe_price_mapping import StripePriceMappingError
-from app.services.subscription_service import get_access_decision
+from app.services.subscription_service import get_access_decision, is_internal_trial
 from app.services.stripe_service import (
     StripeConfigurationError,
     StripeOperationError,
@@ -208,6 +209,7 @@ def subscribe():
             plans=get_plan_catalog(),
             capacity_usage=get_organization_usage(organization),
             current_plan=get_organization_plan(organization),
+            internal_trial=is_internal_trial(organization.subscription),
             format_plan_price=format_plan_price,
             subscription_access=get_access_decision(organization),
             can_change_plan=can_change_plan,
@@ -217,6 +219,7 @@ def subscribe():
             stripe_portal_configured=is_stripe_portal_configured(),
             has_stripe_customer=bool(
                 organization.subscription
+                and not is_internal_trial(organization.subscription)
                 and organization.subscription.billing_customer_id
             ),
             email_prefill="",
@@ -289,6 +292,7 @@ def register():
         or ""
     ).strip()
     invitation = None
+    free_trial = not invitation_token and request.args.get("trial") == "1"
 
     if invitation_token:
         invitation = get_valid_invitation(invitation_token)
@@ -297,6 +301,8 @@ def register():
             abort(404)
 
         email_prefill = invitation.email
+    elif free_trial:
+        selected_plan_key = PLAN_STARTER
     else:
         try:
             selected_plan_key = validate_plan_key(selected_plan_key)
@@ -423,6 +429,7 @@ def register():
                     new_user,
                     company_name,
                     selected_plan_key,
+                    free_trial=free_trial,
                 )
 
             db.session.commit()
@@ -473,6 +480,9 @@ def register():
         )
 
         organization = get_current_organization()
+
+        if free_trial:
+            return redirect(url_for("dashboard.dashboard"))
 
         try:
             checkout_session = create_checkout_session(

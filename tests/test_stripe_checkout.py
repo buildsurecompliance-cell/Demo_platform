@@ -1,8 +1,9 @@
 import os
 import re
 import unittest
+from datetime import datetime, timedelta, timezone
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ.setdefault("SECRET_KEY", "test-secret")
@@ -17,7 +18,7 @@ from app.services.stripe_service import (
     STRIPE_CHECKOUT_CREATE_FAILED,
     StripeOperationError,
 )
-from app.services.subscription_service import STATUS_INACTIVE
+from app.services.subscription_service import STATUS_INACTIVE, start_trial
 
 
 class StripeCheckoutRouteTest(unittest.TestCase):
@@ -98,6 +99,31 @@ class StripeCheckoutRouteTest(unittest.TestCase):
 
         self.assertEqual(get_response.status_code, 405)
         self.assertEqual(missing_csrf.status_code, 403)
+
+    def test_abandoned_checkout_keeps_internal_trial(self):
+        with self.app.app_context():
+            subscription = db.session.get(Organization, self.organization_id).subscription
+            now = datetime.now(timezone.utc)
+            start_trial(subscription, trial_start=now, trial_end=now + timedelta(days=14))
+            db.session.commit()
+            trial_end = subscription.trial_end
+
+        self.login_session(self.owner_id)
+        stripe = Mock()
+        stripe.Customer.create.return_value = {"id": "cus_trial_test"}
+        stripe.checkout.Session.create.return_value = {"url": "https://stripe.test/session"}
+        with patch("app.services.stripe_service.configure_stripe", return_value=stripe):
+            response = self.client.post(
+                "/billing/checkout/PROFESSIONAL",
+                data={"csrf_token": self.csrf_token()},
+            )
+        self.assertEqual(response.location, "https://stripe.test/session")
+        self.assertEqual(self.client.get("/dashboard").status_code, 200)
+
+        with self.app.app_context():
+            subscription = db.session.get(Organization, self.organization_id).subscription
+            self.assertEqual((subscription.provider, subscription.status), ("internal", "trialing"))
+            self.assertEqual(subscription.trial_end, trial_end)
 
     def test_owner_can_start_checkout_without_subscription_gate(self):
         self.login_session(self.owner_id)

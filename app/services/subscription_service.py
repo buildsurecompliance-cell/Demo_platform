@@ -308,6 +308,14 @@ def activate_subscription(
     return subscription
 
 
+def is_internal_trial(subscription):
+    return bool(
+        subscription
+        and subscription.provider == PROVIDER_INTERNAL
+        and subscription.status == STATUS_TRIALING
+    )
+
+
 def start_trial(
     subscription,
     *,

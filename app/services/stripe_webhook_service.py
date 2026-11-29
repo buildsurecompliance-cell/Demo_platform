@@ -16,6 +16,7 @@ from app.services.stripe_subscription_sync import (
 from app.services.subscription_service import (
     PROVIDER_STRIPE,
     get_or_create_subscription,
+    is_internal_trial,
 )
 
 
@@ -147,9 +148,10 @@ def _process_checkout_completed(session, billing_event):
             "Stripe subscription does not match local subscription.",
         )
 
-    subscription.provider = PROVIDER_STRIPE
+    if not is_internal_trial(subscription):
+        subscription.provider = PROVIDER_STRIPE
+        subscription.billing_subscription_id = billing_subscription_id
     subscription.billing_customer_id = customer_id
-    subscription.billing_subscription_id = billing_subscription_id
     _link_event(billing_event, organization, subscription)
     logger.info(
         "stripe_webhook_processed event_type=%s organization_id=%s local_subscription_id=%s",

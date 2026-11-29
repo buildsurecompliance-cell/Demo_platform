@@ -137,6 +137,11 @@ def get_plan_definition(plan_key):
 
 def get_organization_plan(organization):
     organization = _require_organization(organization)
+    from app.services.subscription_service import get_access_decision, is_internal_trial
+
+    if is_internal_trial(organization.subscription) and get_access_decision(organization).allowed:
+        return get_plan_definition(PLAN_PROFESSIONAL)
+
     return get_plan_definition(
         organization.plan_key
     )

@@ -11,6 +11,7 @@ from flask import (
 from flask_login import current_user, login_required
 
 from app.decorators import subscription_required
+from app.services.subscription_service import has_operational_access
 from app.extensions import db
 from app.models import (
     Document,
@@ -114,7 +115,7 @@ def request_coi(project_id, subcontractor_id):
 def public_document_request(token):
     document_request = get_valid_document_request(token)
 
-    if not document_request:
+    if not document_request or not has_operational_access(document_request.organization):
         return render_template(
             "document_request_invalid.html",
         ), 404

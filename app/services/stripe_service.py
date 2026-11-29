@@ -22,6 +22,7 @@ from app.services.subscription_service import (
     STATUS_PAST_DUE,
     STATUS_TRIALING,
     get_or_create_subscription,
+    is_internal_trial,
 )
 
 
@@ -178,7 +179,8 @@ def get_or_create_customer(
         )
 
     subscription.billing_customer_id = customer_id
-    subscription.provider = PROVIDER_STRIPE
+    if not is_internal_trial(subscription):
+        subscription.provider = PROVIDER_STRIPE
     logger.info(
         "stripe_customer_created organization_id=%s local_subscription_id=%s customer_id=%s",
         organization.id,

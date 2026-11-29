@@ -107,6 +107,7 @@
 </style>
 
 <main class="signup-shell">
+    {% set free_trial = not invitation_token and request.args.get('trial') == '1' %}
     {% if not current_user.is_authenticated %}
     {% include "_public_header.html" %}
     {% endif %}
@@ -119,6 +120,9 @@
                 Create your account with the invited email address. You will join the
                 existing Organization and will not start a separate subscription.
             </p>
+            {% elif free_trial %}
+            <h1>Start Your 14-Day Free Trial</h1>
+            <p>No credit card required.</p>
             {% else %}
             <h1>Create your BuildSure account.</h1>
             <p>
@@ -140,7 +144,7 @@
               {% endif %}
             {% endwith %}
 
-            {% if not invitation_token %}
+            {% if not invitation_token and not free_trial %}
             <div class="selected-plan">
                 Selected plan: {{ selected_plan_key|replace('_', ' ')|title }}
                 <a class="ms-2" href="{{ url_for('auth.subscribe') }}">Change</a>
@@ -169,7 +173,7 @@
                 </div>
                 <div class="signup-actions">
                     <button type="submit" class="btn btn-primary">
-                        {% if invitation_token %}Create Account{% else %}Continue to Checkout{% endif %}
+                        {% if invitation_token %}Create Account{% elif free_trial %}Start Free Trial{% else %}Continue to Checkout{% endif %}
                     </button>
                     <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary">Log In</a>
                 </div>

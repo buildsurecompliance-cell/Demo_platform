@@ -93,9 +93,21 @@ def create_app(config_object=None):
             }
 
         from app.services.organizations import get_current_organization
+        from app.services.billing_observability import utc_now
+        from app.services.subscription_service import get_access_decision, is_internal_trial
+        from math import ceil
+
+        organization = get_current_organization()
+        trial_days_remaining = None
+        if organization and is_internal_trial(organization.subscription):
+            now = utc_now()
+            access = get_access_decision(organization, now=now)
+            if access.allowed:
+                trial_days_remaining = ceil((access.trial_end - now).total_seconds() / 86400)
 
         return {
-            "active_organization": get_current_organization(),
+            "active_organization": organization,
+            "trial_days_remaining": trial_days_remaining,
         }
 
     app.register_blueprint(auth_bp)

@@ -758,6 +758,12 @@ onclick="this.parentElement.parentElement.remove()"> </button>
 </div>
 
 <div class="container-fluid">
+{% if trial_days_remaining %}
+<div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span>Free trial: {{ trial_days_remaining }} {{ 'day' if trial_days_remaining == 1 else 'days' }} remaining</span>
+    <a class="btn btn-outline-primary" href="{{ url_for('auth.subscribe') }}">Choose a Plan</a>
+</div>
+{% endif %}
 {% block content %}{% endblock %}
 </div>
 
