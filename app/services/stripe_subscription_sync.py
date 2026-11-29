@@ -16,6 +16,7 @@ from app.services.subscription_service import (
     PROVIDER_STRIPE,
     STATUS_ACTIVE,
     STATUS_CANCELED,
+    STATUS_INCOMPLETE,
     VALID_SUBSCRIPTION_STATUSES,
     get_or_create_subscription,
     is_internal_trial,
@@ -208,11 +209,12 @@ def apply_stripe_subscription_snapshot(
             return decision
 
     if is_internal_trial(subscription) and snapshot.status != STATUS_ACTIVE:
-        if snapshot.event_created_at and snapshot.event_id:
+        # An incomplete checkout can become active in the same Stripe second.
+        if enforce_event_order and snapshot.status != STATUS_INCOMPLETE:
             subscription.stripe_event_created_at = snapshot.event_created_at
             subscription.stripe_event_id = snapshot.event_id
         _link_event(billing_event, organization, subscription)
-        return decision
+        return StripeEventApplicationDecision(False, "STRIPE_INTERNAL_TRIAL_PRESERVED")
 
     status_before = subscription.status
     plan_before = organization.plan_key

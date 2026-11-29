@@ -16,11 +16,15 @@ from app.models import (
     EVENT_IGNORED,
     EVENT_PROCESSED,
     Organization,
+    Project,
+    Subcontractor,
     Subscription,
     User,
 )
 from app.services.organizations import create_default_organization_for_user
-from app.services.plan_capacity import PLAN_PROFESSIONAL, PLAN_STARTER
+from app.services.plan_capacity import (
+    PLAN_PROFESSIONAL, PLAN_STARTER, can_create_project, can_create_subcontractor,
+)
 from app.services.stripe_service import (
     STRIPE_WEBHOOK_SIGNATURE_INVALID,
     StripeWebhookError,
@@ -91,6 +95,10 @@ class StripeWebhookRouteTest(unittest.TestCase):
             subscription = db.session.get(Subscription, self.subscription_id)
             now = datetime.now(timezone.utc)
             start_trial(subscription, trial_start=now, trial_end=now + timedelta(days=14))
+            owner_id = User.query.one().id
+            fields = {"organization_id": self.organization_id, "user_id": owner_id}
+            db.session.add_all(Project(name=f"Project {n}", **fields) for n in range(11))
+            db.session.add_all(Subcontractor(name=f"Sub {n}", **fields) for n in range(26))
             db.session.commit()
             trial_end = subscription.trial_end
 
@@ -102,13 +110,18 @@ class StripeWebhookRouteTest(unittest.TestCase):
             self.assertEqual(subscription.trial_end, trial_end)
 
         response = self.post_event(self.subscription_event(
-            event_id="evt_trial_converted", created=1710000200,
+            event_id="evt_trial_converted", price_id="price_starter",
         ))
         self.assertEqual(response.status_code, 200)
         with self.app.app_context():
             subscription = db.session.get(Subscription, self.subscription_id)
             self.assertEqual((subscription.provider, subscription.status), ("stripe", "active"))
-            self.assertEqual(subscription.organization.plan_key, PLAN_PROFESSIONAL)
+            organization = subscription.organization
+            self.assertEqual(organization.plan_key, PLAN_STARTER)
+            self.assertEqual(Project.query.filter_by(organization_id=organization.id).count(), 11)
+            self.assertEqual(Subcontractor.query.filter_by(organization_id=organization.id).count(), 26)
+            self.assertFalse(can_create_project(organization).allowed)
+            self.assertFalse(can_create_subcontractor(organization).allowed)
 
     def subscription_event(
         self,
