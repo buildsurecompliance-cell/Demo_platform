@@ -89,6 +89,9 @@ class RailwayStagingTest(unittest.TestCase):
         result = subprocess.run(
             ["git", "ls-files"],
             cwd=ROOT,
+            # Windows drops empty values from implicit subprocess inheritance
+            # after tests patch and restore os.environ.
+            env=os.environ.copy(),
             check=True,
             capture_output=True,
             text=True,
