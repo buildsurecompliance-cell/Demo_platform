@@ -65,6 +65,8 @@ class StripeSubscriptionSnapshot:
     organization_id: int | None
     event_id: str | None = None
     event_created_at: datetime | None = None
+    replaces_subscription_id: str | None = None
+    metadata_plan_key: str | None = None
 
 
 def stripe_event_created_at(event):
@@ -145,6 +147,7 @@ def snapshot_from_stripe_subscription(
     subscription_item = _single_subscription_item(stripe_subscription)
     billing_price_id = _price_id_from_subscription_item(subscription_item)
     organization_id = _metadata_organization_id(stripe_subscription)
+    metadata = _object_value(stripe_subscription, "metadata") or {}
 
     return StripeSubscriptionSnapshot(
         billing_subscription_id=billing_subscription_id,
@@ -170,6 +173,8 @@ def snapshot_from_stripe_subscription(
         canceled_at=_stripe_datetime(stripe_subscription, "canceled_at"),
         ended_at=_stripe_datetime(stripe_subscription, "ended_at"),
         organization_id=organization_id,
+        replaces_subscription_id=_object_value(metadata, "replaces_subscription_id"),
+        metadata_plan_key=_object_value(metadata, "plan_key"),
         event_id=event_id,
         event_created_at=_normalize_event_created_at(event_created_at),
     )
@@ -184,12 +189,13 @@ def apply_stripe_subscription_snapshot(
 ):
     _require_snapshot(snapshot)
     plan_key = get_plan_key_for_stripe_price_id(snapshot.billing_price_id)
-    subscription = get_or_create_subscription(organization)
+    subscription = lock_stripe_subscription(organization)
 
     _validate_snapshot_ownership(
         organization,
         subscription,
         snapshot,
+        replacement_plan_key=plan_key if enforce_event_order else None,
     )
 
     if enforce_event_order:
@@ -207,6 +213,23 @@ def apply_stripe_subscription_snapshot(
             )
             _link_event(billing_event, organization, subscription)
             return decision
+
+    if (
+        subscription.billing_subscription_id
+        and subscription.billing_subscription_id != snapshot.billing_subscription_id
+        and snapshot.status != STATUS_ACTIVE
+    ):
+        _link_event(billing_event, organization, subscription)
+        return StripeEventApplicationDecision(False, "STRIPE_REPLACEMENT_NOT_ACTIVE")
+
+    if (
+        subscription.provider == PROVIDER_STRIPE
+        and subscription.status == STATUS_CANCELED
+        and subscription.billing_subscription_id == snapshot.billing_subscription_id
+        and snapshot.status != STATUS_CANCELED
+    ):
+        _link_event(billing_event, organization, subscription)
+        return StripeEventApplicationDecision(False, STRIPE_EVENT_OUT_OF_ORDER)
 
     if is_internal_trial(subscription) and snapshot.status != STATUS_ACTIVE:
         # An incomplete checkout can become active in the same Stripe second.
@@ -295,7 +318,7 @@ def apply_stripe_subscription_deleted_snapshot(
         event_id=event_id,
         event_created_at=_normalize_event_created_at(event_created_at),
     )
-    subscription = get_or_create_subscription(organization)
+    subscription = lock_stripe_subscription(organization)
     _validate_snapshot_ownership(
         organization,
         subscription,
@@ -422,12 +445,23 @@ def record_subscription_sync_error(subscription, exc):
     subscription.stripe_last_synced_at = utc_now()
 
 
+def lock_stripe_subscription(organization):
+    subscription = (
+        Subscription.query.filter_by(organization_id=organization.id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+    return subscription or get_or_create_subscription(organization)
+
+
 def _validate_snapshot_ownership(
     organization,
     subscription,
     snapshot,
     *,
     require_price=True,
+    replacement_plan_key=None,
 ):
     if snapshot.organization_id is not None and snapshot.organization_id != organization.id:
         raise StripeOperationError(
@@ -472,6 +506,15 @@ def _validate_snapshot_ownership(
         subscription.billing_subscription_id
         and subscription.billing_subscription_id
         != snapshot.billing_subscription_id
+        and not (
+            replacement_plan_key
+            and subscription.provider == PROVIDER_STRIPE
+            and subscription.status == STATUS_CANCELED
+            and subscription.billing_customer_id == snapshot.billing_customer_id
+            and snapshot.organization_id == organization.id
+            and snapshot.replaces_subscription_id == subscription.billing_subscription_id
+            and snapshot.metadata_plan_key == replacement_plan_key
+        )
     ):
         raise StripeOperationError(
             STRIPE_SUBSCRIPTION_MISMATCH,

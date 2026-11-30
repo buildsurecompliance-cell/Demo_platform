@@ -123,6 +123,56 @@ class StripeWebhookRouteTest(unittest.TestCase):
             self.assertFalse(can_create_project(organization).allowed)
             self.assertFalse(can_create_subcontractor(organization).allowed)
 
+    def replacement_event(self, **kwargs):
+        event = self.subscription_event(subscription="sub_replacement", **kwargs)
+        event["data"]["object"]["metadata"].update(
+            replaces_subscription_id="sub_123",
+            plan_key=PLAN_PROFESSIONAL,
+        )
+        return event
+
+    def test_canceled_subscription_can_be_replaced_by_checkout(self):
+        canceled = self.subscription_event(status="canceled")
+        self.assertEqual(self.post_event(canceled).status_code, 200)
+        replacement = self.replacement_event(created=1710000300)
+        metadata = replacement["data"]["object"]["metadata"]
+        checkout = {
+            "id": "evt_replacement_checkout",
+            "type": "checkout.session.completed",
+            "created": 1710000300,
+            "data": {"object": {
+                "mode": "subscription",
+                "customer": "cus_123",
+                "subscription": "sub_replacement",
+                "client_reference_id": str(self.organization_id),
+                "metadata": metadata,
+            }},
+        }
+        with patch("app.services.stripe_webhook_service.retrieve_subscription",
+                   return_value=replacement["data"]["object"]):
+            self.assertEqual(self.post_event(checkout).status_code, 200)
+            self.assertEqual(self.post_event(checkout).status_code, 200)
+        with self.app.app_context():
+            subscription = db.session.get(Subscription, self.subscription_id)
+            self.assertEqual(subscription.billing_subscription_id, "sub_replacement")
+            self.assertEqual(subscription.status, STATUS_ACTIVE)
+
+    def test_stale_replacement_ignored_and_active_subscription_cannot_be_replaced(self):
+        self.assertEqual(self.post_event(self.subscription_event()).status_code, 200)
+        attempted = self.replacement_event(event_id="evt_attempted", created=1710000400)
+        self.assertEqual(self.post_event(attempted).status_code, 500)
+        canceled = self.subscription_event(
+            event_id="evt_cancel", status=STATUS_CANCELED, created=1710000300,
+        )
+        self.assertEqual(self.post_event(canceled).status_code, 200)
+        stale = self.replacement_event(event_id="evt_stale", created=1710000200)
+        self.assertEqual(self.post_event(stale).json["status"], "ignored")
+        with self.app.app_context():
+            subscription = db.session.get(Subscription, self.subscription_id)
+            self.assertEqual(subscription.billing_subscription_id, "sub_123")
+            self.assertEqual(subscription.status, STATUS_CANCELED)
+        self.assertEqual(self.post_event(attempted).status_code, 200)
+
     def subscription_event(
         self,
         *,

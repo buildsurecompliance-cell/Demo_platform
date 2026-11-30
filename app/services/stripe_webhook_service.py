@@ -8,6 +8,7 @@ from app.services.stripe_subscription_sync import (
     STRIPE_EVENT_OUT_OF_ORDER,
     apply_stripe_subscription_deleted_snapshot,
     apply_stripe_subscription_snapshot,
+    lock_stripe_subscription,
     resolve_organization_for_snapshot,
     resolve_organization_from_checkout_session,
     snapshot_from_stripe_subscription,
@@ -15,7 +16,7 @@ from app.services.stripe_subscription_sync import (
 )
 from app.services.subscription_service import (
     PROVIDER_STRIPE,
-    get_or_create_subscription,
+    STATUS_CANCELED,
     is_internal_trial,
 )
 
@@ -86,6 +87,8 @@ def process_stripe_event(event, billing_event=None):
         return _process_checkout_completed(
             data_object,
             billing_event,
+            event_id=event_id,
+            event_created_at=created_at,
         )
 
     if event_type in {
@@ -121,12 +124,12 @@ def process_stripe_event(event, billing_event=None):
     return WEBHOOK_EVENT_IGNORED
 
 
-def _process_checkout_completed(session, billing_event):
+def _process_checkout_completed(session, billing_event, *, event_id, event_created_at):
     if _object_value(session, "mode") != "subscription":
         return WEBHOOK_EVENT_IGNORED
 
     organization = resolve_organization_from_checkout_session(session)
-    subscription = get_or_create_subscription(organization)
+    subscription = lock_stripe_subscription(organization)
     customer_id = _required_object_value(session, "customer")
     billing_subscription_id = _required_object_value(session, "subscription")
 
@@ -143,10 +146,37 @@ def _process_checkout_completed(session, billing_event):
         subscription.billing_subscription_id
         and subscription.billing_subscription_id != billing_subscription_id
     ):
-        raise StripeOperationError(
-            "STRIPE_SUBSCRIPTION_MISMATCH",
-            "Stripe subscription does not match local subscription.",
+        metadata = _object_value(session, "metadata") or {}
+        if (
+            subscription.status != STATUS_CANCELED
+            or _object_value(metadata, "replaces_subscription_id")
+            != subscription.billing_subscription_id
+            or str(_object_value(metadata, "organization_id")) != str(organization.id)
+            or str(_object_value(session, "client_reference_id")) != str(organization.id)
+        ):
+            raise StripeOperationError(
+                "STRIPE_SUBSCRIPTION_MISMATCH",
+                "Stripe checkout does not match a canceled subscription.",
+            )
+        remote = retrieve_subscription(billing_subscription_id)
+        snapshot = snapshot_from_stripe_subscription(
+            remote, event_id=event_id, event_created_at=event_created_at,
         )
+        if (
+            snapshot.billing_subscription_id != billing_subscription_id
+            or snapshot.billing_customer_id != customer_id
+            or snapshot.metadata_plan_key != _object_value(metadata, "plan_key")
+        ):
+            raise StripeOperationError(
+                "STRIPE_SUBSCRIPTION_MISMATCH",
+                "Stripe checkout does not match the replacement subscription.",
+            )
+        decision = apply_stripe_subscription_snapshot(
+            organization, snapshot, billing_event=billing_event,
+        )
+        if not decision.should_apply and billing_event:
+            billing_event.error_message = decision.reason_code
+        return WEBHOOK_EVENT_PROCESSED if decision.should_apply else WEBHOOK_EVENT_IGNORED
 
     if not is_internal_trial(subscription):
         subscription.provider = PROVIDER_STRIPE

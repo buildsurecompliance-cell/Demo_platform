@@ -18,6 +18,7 @@ from app.services.stripe_price_mapping import (
 from app.services.subscription_service import (
     PROVIDER_STRIPE,
     STATUS_ACTIVE,
+    STATUS_CANCELED,
     STATUS_INACTIVE,
     STATUS_PAST_DUE,
     STATUS_TRIALING,
@@ -230,6 +231,13 @@ def create_checkout_session(
         "plan_key": plan_key,
         "billing_lookup_key": billing_lookup_key,
     }
+    subscription = organization.subscription
+    if (
+        subscription.provider == PROVIDER_STRIPE
+        and subscription.status == STATUS_CANCELED
+        and subscription.billing_subscription_id
+    ):
+        metadata["replaces_subscription_id"] = subscription.billing_subscription_id
 
     try:
         checkout_session = stripe.checkout.Session.create(
