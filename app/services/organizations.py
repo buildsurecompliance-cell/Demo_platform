@@ -487,6 +487,7 @@ def pending_invitations(organization=None):
             organization_id=organization.id,
             accepted_at=None,
         )
+        .filter(OrganizationInvitation.expires_at > datetime.now(timezone.utc))
         .order_by(OrganizationInvitation.created_at.desc())
         .all()
     )

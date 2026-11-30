@@ -1,104 +1,120 @@
 {% extends "base.html" %}
 {% block content %}
+<style>
+    .team-page .ux-table { min-width: 28rem; margin-bottom: 0; }
+    .team-page .team-email { overflow-wrap: anywhere; }
+    .team-avatar { width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; }
+    .dark-mode .team-page .modal-content { background: #1e293b; color: #f1f5f9; }
+    .dark-mode .team-page .btn-close { filter: invert(1); }
+</style>
 
-<div class="container">
+<div class="ux-page team-page">
+    <header class="ux-page-header flex-wrap">
+        <div>
+            <h1>Team</h1>
+            <p class="ux-help mb-0">{{ organization.name }}</p>
+        </div>
+        {% if can_manage %}
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('organization_settings.settings') }}" class="ux-btn ux-btn-secondary">Organization Settings</a>
+            <button type="button" class="ux-btn ux-btn-primary" data-bs-toggle="modal" data-bs-target="#invite-member">Invite Member</button>
+        </div>
+        {% endif %}
+    </header>
 
-<div class="card">
-<div class="card-header">
-<div>
-<h2>Team</h2>
-<p class="text-muted mb-0">{{ organization.name }}</p>
+    <div class="ux-grid" aria-label="Team metrics">
+        <div class="ux-metric"><span class="ux-metric-value">{{ members|length }}</span><span class="ux-metric-label">Active Members</span></div>
+        <div class="ux-metric"><span class="ux-metric-value">{{ invitations|length }}</span><span class="ux-metric-label">Pending Invitations</span></div>
+    </div>
+
+    {% if can_manage and invitation_link %}
+    <div class="alert alert-info text-break" role="status">
+        Development invitation link: <a class="alert-link" href="{{ invitation_link }}">{{ invitation_link }}</a>
+    </div>
+    {% endif %}
+
+    {% macro role_badge(role) %}
+    <span class="ux-status ux-status-{% if role == 'OWNER' %}info{% elif role == 'ADMIN' %}success{% else %}neutral{% endif %}">{{ role }}</span>
+    {% endmacro %}
+
+    <section class="ux-card" aria-labelledby="team-members">
+        <div class="ux-card-header"><h2 id="team-members">Members</h2></div>
+        {% if members %}
+        <div class="table-responsive">
+            <table class="ux-table">
+                <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Joined</th></tr></thead>
+                <tbody>
+                    {% for membership, user in members %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="team-avatar ux-status ux-status-info justify-content-center" aria-hidden="true">{{ (user.email or '?')[:2]|upper }}</span>
+                                <span class="team-email">{{ user.email }}</span>
+                            </div>
+                        </td>
+                        <td>{{ role_badge(membership.role) }}</td>
+                        <td>{{ membership.created_at|format_local_time }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="ux-empty mb-0">No members yet.</p>
+        {% endif %}
+    </section>
+
+    <section class="ux-card" aria-labelledby="team-invitations">
+        <div class="ux-card-header"><h2 id="team-invitations">Pending Invitations</h2></div>
+        {% if invitations %}
+        <div class="table-responsive">
+            <table class="ux-table">
+                <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Expires</th></tr></thead>
+                <tbody>
+                    {% for invitation in invitations %}
+                    <tr>
+                        <td class="team-email">{{ invitation.email }}</td>
+                        <td>{{ role_badge(invitation.role) }}</td>
+                        <td><span class="ux-status ux-status-pending">Pending</span></td>
+                        <td>{{ invitation.expires_at|format_local_time }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="ux-empty mb-0">No pending invitations.</p>
+        {% endif %}
+    </section>
+
+    {% if can_manage %}
+    <div class="modal fade" id="invite-member" tabindex="-1" aria-labelledby="invite-member-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="POST">
+                {{ csrf_input() }}
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="invite-member-title">Invite Member</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="invite-email">Email</label>
+                        <input class="form-control" id="invite-email" type="email" name="email" autocomplete="email" required>
+                    </div>
+                    <label class="form-label" for="invite-role">Role</label>
+                    <select class="form-select" id="invite-role" name="role">
+                        {% for role in roles %}
+                        <option value="{{ role }}"{% if role == 'MEMBER' %} selected{% endif %}>{{ role }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button class="ux-btn ux-btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="ux-btn ux-btn-primary" type="submit">Create Invitation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
 </div>
-{% if can_manage %}
-<a href="{{ url_for('organization_settings.settings') }}" class="btn btn-outline-secondary">
-Organization Settings
-</a>
-{% endif %}
-</div>
-
-<h4>Members</h4>
-
-<table class="table">
-<thead>
-<tr>
-<th>Email</th>
-<th>Role</th>
-<th>Joined</th>
-</tr>
-</thead>
-<tbody>
-{% for membership, user in members %}
-<tr>
-<td>{{ user.email }}</td>
-<td>{{ membership.role }}</td>
-<td>{{ membership.created_at|format_local_time }}</td>
-</tr>
-{% endfor %}
-</tbody>
-</table>
-
-</div>
-
-{% if can_manage %}
-<div class="card">
-<h4>Invite Member</h4>
-
-<form method="POST">
-{{ csrf_input() }}
-
-<div class="mb-3">
-<label class="form-label">Email</label>
-<input class="form-control" type="email" name="email" required>
-</div>
-
-<div class="mb-3">
-<label class="form-label">Role</label>
-<select class="form-select" name="role">
-{% for role in roles %}
-<option value="{{ role }}">{{ role }}</option>
-{% endfor %}
-</select>
-</div>
-
-<button class="btn btn-primary" type="submit">Create Invitation</button>
-</form>
-
-{% if invitation_link %}
-<div class="alert alert-info mt-3">
-Development invitation link: {{ invitation_link }}
-</div>
-{% endif %}
-
-</div>
-{% endif %}
-
-<div class="card">
-<h4>Pending Invitations</h4>
-
-{% if invitations %}
-<table class="table">
-<thead>
-<tr>
-<th>Email</th>
-<th>Role</th>
-<th>Expires</th>
-</tr>
-</thead>
-<tbody>
-{% for invitation in invitations %}
-<tr>
-<td>{{ invitation.email }}</td>
-<td>{{ invitation.role }}</td>
-<td>{{ invitation.expires_at|format_local_time }}</td>
-</tr>
-{% endfor %}
-</tbody>
-</table>
-{% else %}
-<p class="text-muted mb-0">No pending invitations.</p>
-{% endif %}
-</div>
-
-</div>
-
 {% endblock %}

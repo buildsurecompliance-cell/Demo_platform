@@ -221,7 +221,10 @@ class SubscriptionAccessTest(unittest.TestCase):
             db.session.commit()
 
         self.login()
-        self.assertEqual(self.client.get("/dashboard").status_code, 200)
+        response = self.client.get("/dashboard")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Free Trial", response.get_data(as_text=True))
+        self.assertNotIn("Starter Plan", response.get_data(as_text=True))
 
         with self.app.app_context():
             subscription = db.session.get(
@@ -238,6 +241,7 @@ class SubscriptionAccessTest(unittest.TestCase):
         response = self.client.get("/dashboard")
         self.assertEqual(response.status_code, 403)
         self.assertIn("Your trial has ended", response.get_data(as_text=True))
+        self.assertIn("Trial Expired", response.get_data(as_text=True))
 
     def test_past_due_grace_allows_and_expired_blocks(self):
         now = datetime.now(timezone.utc)

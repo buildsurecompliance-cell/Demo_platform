@@ -712,7 +712,7 @@ Settings
 
 <span class="badge bg-success rounded-pill px-3 py-2">
 {% if active_organization %}
-{{ active_organization.plan_key|title }} Plan
+{% if trial_days_remaining %}Free Trial{% else %}{{ active_organization.plan_key|title }} Plan{% endif %}
 {% else %}
 No Organization
 {% endif %}

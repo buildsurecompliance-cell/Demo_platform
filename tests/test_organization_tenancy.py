@@ -455,6 +455,7 @@ class OrganizationTenancyTest(unittest.TestCase):
 
     def test_member_cannot_manage_team_and_csrf_is_required(self):
         self.login(self.member_id)
+        self.assertNotIn('data-bs-target="#invite-member"', self.client.get("/team").get_data(as_text=True))
 
         token = self.csrf_token("/add_project")
         response = self.client.post(
@@ -469,6 +470,9 @@ class OrganizationTenancyTest(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
         self.login(self.owner_id)
+        owner_team = self.client.get("/team").get_data(as_text=True)
+        self.assertIn('data-bs-target="#invite-member"', owner_team)
+        self.assertIn('<option value="MEMBER" selected>', owner_team)
         response = self.client.post(
             "/team",
             data={

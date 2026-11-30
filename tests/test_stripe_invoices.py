@@ -49,8 +49,8 @@ class StripeInvoiceWebhookTest(unittest.TestCase):
             db.drop_all()
             db.engine.dispose()
 
-    def invoice_event(self, event_id, event_type, created=1710000100):
-        return {
+    def invoice_event(self, event_id, event_type, created=1710000100, *, nested=False):
+        event = {
             "id": event_id,
             "type": event_type,
             "created": created,
@@ -64,6 +64,31 @@ class StripeInvoiceWebhookTest(unittest.TestCase):
                 }
             },
         }
+        if nested:
+            event["api_version"] = "2026-07-29.dahlia"
+            invoice = event["data"]["object"]
+            invoice["parent"] = {
+                "type": "subscription_details",
+                "subscription_details": {"subscription": invoice.pop("subscription")},
+            }
+        return event
+
+    def test_dahlia_payment_succeeded(self):
+        self.assert_nested_invoice_status("invoice.payment_succeeded", STATUS_ACTIVE)
+
+    def test_dahlia_payment_failed(self):
+        self.assert_nested_invoice_status("invoice.payment_failed", STATUS_PAST_DUE)
+
+    def assert_nested_invoice_status(self, event_type, status):
+        response = self.post_event(
+            self.invoice_event("evt_nested_invoice", event_type, nested=True),
+            self.remote_subscription(status=status, price_id="price_professional"),
+        )
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            organization = db.session.get(Organization, self.organization_id)
+            self.assertEqual(organization.subscription.status, status)
+            self.assertEqual(organization.plan_key, PLAN_PROFESSIONAL)
 
     def remote_subscription(self, *, status, price_id, subscription="sub_invoice"):
         return {

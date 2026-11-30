@@ -11,7 +11,7 @@
                             <p class="text-muted mb-0">{{ message }}</p>
                         </div>
                         <span class="badge bg-warning text-dark">
-                            {{ decision.status|replace('_', ' ')|title }}
+                            {% if decision.reason_code == 'TRIAL_EXPIRED' %}Trial Expired{% else %}{{ decision.status|replace('_', ' ')|title }}{% endif %}
                         </span>
                     </div>
 

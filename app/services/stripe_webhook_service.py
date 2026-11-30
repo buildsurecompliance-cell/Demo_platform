@@ -244,6 +244,12 @@ def _process_invoice_event(
 ):
     billing_subscription_id = _object_value(invoice, "subscription")
     if not billing_subscription_id:
+        parent = _object_value(invoice, "parent")
+        details = _object_value(parent, "subscription_details")
+        billing_subscription_id = _object_value(details, "subscription")
+    if billing_subscription_id and not isinstance(billing_subscription_id, str):
+        billing_subscription_id = _object_value(billing_subscription_id, "id")
+    if not billing_subscription_id:
         return WEBHOOK_EVENT_IGNORED
 
     remote_subscription = retrieve_subscription(str(billing_subscription_id))
