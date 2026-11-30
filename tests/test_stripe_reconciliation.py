@@ -145,6 +145,10 @@ class StripeReconciliationTest(unittest.TestCase):
             session["organization_id"] = self.organization_id
 
     def test_reconcile_active_trialing_past_due_and_plan_mapping(self):
+        self.enterContext(patch(
+            "app.services.stripe_subscription_sync.oldest_overdue_invoice_date",
+            return_value=None,
+        ))
         with self.app.app_context():
             organization = db.session.get(Organization, self.organization_id)
 

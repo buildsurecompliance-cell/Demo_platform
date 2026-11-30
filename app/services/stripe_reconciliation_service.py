@@ -7,6 +7,7 @@ from app.services.stripe_service import (
 )
 from app.services.stripe_subscription_sync import (
     apply_stripe_subscription_snapshot,
+    lock_stripe_subscription,
     snapshot_from_stripe_subscription,
 )
 from app.services.subscription_service import PROVIDER_STRIPE
@@ -33,7 +34,7 @@ def reconcile_subscription(
             "A local subscription is required for reconciliation.",
         )
 
-    subscription = organization.subscription
+    subscription = lock_stripe_subscription(organization)
 
     if subscription.provider != PROVIDER_STRIPE:
         raise StripeOperationError(

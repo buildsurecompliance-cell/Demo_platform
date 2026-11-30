@@ -1,7 +1,8 @@
 import os
 import unittest
+from datetime import datetime, timedelta, timezone
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ.setdefault("SECRET_KEY", "test-secret")
@@ -15,12 +16,18 @@ from app.services.plan_capacity import PLAN_PROFESSIONAL, PLAN_STARTER
 from app.services.subscription_service import (
     STATUS_ACTIVE,
     STATUS_PAST_DUE,
+    get_access_decision,
 )
+from app.services.stripe_service import oldest_overdue_invoice_date
 
 
 class StripeInvoiceWebhookTest(unittest.TestCase):
 
     def setUp(self):
+        self.invoice_date = self.enterContext(patch(
+            "app.services.stripe_subscription_sync.oldest_overdue_invoice_date",
+            return_value=None,
+        ))
         self.app = create_app(TestingConfig)
         self.app.config.update(
             TESTING=True,
@@ -162,6 +169,56 @@ class StripeInvoiceWebhookTest(unittest.TestCase):
             organization = db.session.get(Organization, self.organization_id)
             self.assertEqual(organization.subscription.status, STATUS_PAST_DUE)
             self.assertEqual(organization.plan_key, PLAN_PROFESSIONAL)
+
+    def test_grace_is_anchored_to_first_unpaid_invoice_until_recovery(self):
+        now = datetime.now(timezone.utc)
+        first_due = now - timedelta(days=8)
+        self.invoice_date.return_value = first_due
+        remote = self.remote_subscription(status=STATUS_PAST_DUE, price_id="price_starter")
+        remote["current_period_end"] = int((now + timedelta(days=30)).timestamp())
+        initial = self.invoice_event("evt_first_failed", "invoice.payment_failed", 200)
+        self.assertEqual(self.post_event(initial, remote).status_code, 200)
+        self.invoice_date.return_value = now - timedelta(days=1)
+        remote["current_period_end"] += 86400
+        retry = self.invoice_event("evt_retry", "invoice.payment_failed", 300)
+        self.assertEqual(self.post_event(retry, remote).status_code, 200)
+        self.assertEqual(self.post_event(retry, remote).status_code, 200)
+        stale = self.invoice_event("evt_stale", "invoice.payment_failed", 250)
+        self.assertEqual(self.post_event(stale, remote).json["status"], "ignored")
+        self.assertEqual(self.invoice_date.call_count, 2)
+
+        with self.app.app_context():
+            organization = db.session.get(Organization, self.organization_id)
+            decision = get_access_decision(organization, now=now)
+            self.assertFalse(decision.allowed)
+            self.assertEqual(decision.grace_period_end, first_due + timedelta(days=7))
+            self.assertTrue(get_access_decision(
+                organization, now=decision.grace_period_end - timedelta(seconds=1),
+            ).allowed)
+            self.assertFalse(get_access_decision(
+                organization, now=decision.grace_period_end,
+            ).allowed)
+
+        paid = self.invoice_event("evt_recovered", "invoice.payment_succeeded", 400)
+        remote["status"] = STATUS_ACTIVE
+        self.assertEqual(self.post_event(paid, remote).status_code, 200)
+        with self.app.app_context():
+            organization = db.session.get(Organization, self.organization_id)
+            self.assertIsNone(organization.subscription.stripe_past_due_since)
+            self.assertTrue(get_access_decision(organization, now=now).allowed)
+
+    def test_oldest_invoice_uses_due_date_or_automatic_finalization(self):
+        stripe = Mock()
+        stripe.Invoice.list.return_value.auto_paging_iter.return_value = iter([
+            {"due_date": 400, "amount_remaining": 100},
+            {"due_date": 100, "amount_remaining": 0},
+            {"attempted": False, "amount_remaining": 100, "status_transitions": {"finalized_at": 100}},
+            {"attempted": True, "amount_remaining": 100, "status_transitions": {"finalized_at": 200}},
+        ])
+        with patch("app.services.stripe_service.configure_stripe", return_value=stripe):
+            result = oldest_overdue_invoice_date("sub_invoice")
+        self.assertEqual(result, datetime.fromtimestamp(200, tz=timezone.utc))
+        stripe.Invoice.list.assert_called_once_with(subscription="sub_invoice", status="open")
 
     def test_old_invoice_event_does_not_overwrite_newer_subscription_snapshot(self):
         newer = {

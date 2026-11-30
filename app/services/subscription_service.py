@@ -507,19 +507,25 @@ def get_access_decision(
         )
 
     if status == STATUS_PAST_DUE:
-        period_end = as_utc(subscription.current_period_end)
-        if period_end is None:
+        grace_start = as_utc(
+            subscription.stripe_past_due_since
+            if provider == PROVIDER_STRIPE
+            else subscription.current_period_end
+        )
+        if grace_start is None:
             return _decision_for_subscription(
                 subscription,
                 False,
                 status,
                 BILLING_PERIOD_MISSING,
-                "Billing period end is missing for past due subscription.",
+                "The past due billing reference is missing.",
                 now=now,
             )
 
-        grace_period_end = period_end + timedelta(days=grace_period_days())
-        if now <= grace_period_end:
+        grace_period_end = grace_start + timedelta(days=grace_period_days())
+        if now < grace_period_end or (
+            provider != PROVIDER_STRIPE and now == grace_period_end
+        ):
             return _decision_for_subscription(
                 subscription,
                 True,

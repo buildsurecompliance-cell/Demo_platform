@@ -4,7 +4,7 @@ import secrets
 
 from flask import current_app, url_for
 
-from app.services.billing_observability import mask_external_id
+from app.services.billing_observability import mask_external_id, utc_now
 from app.services.organizations import normalize_email
 from app.services.plan_capacity import validate_plan_key
 from app.services.plan_catalog import (
@@ -374,6 +374,31 @@ def retrieve_subscription(billing_subscription_id):
             "Stripe subscription could not be retrieved.",
             exc,
         ) from exc
+
+
+def oldest_overdue_invoice_date(subscription_id):
+    stripe = configure_stripe()
+    now = utc_now()
+    oldest = None
+    try:
+        invoices = stripe.Invoice.list(subscription=subscription_id, status="open")
+        for invoice in invoices.auto_paging_iter():
+            if not (_object_value(invoice, "amount_remaining") or 0) > 0:
+                continue
+            due = _object_value(invoice, "due_date")
+            if due is None and _object_value(invoice, "attempted"):
+                transitions = _object_value(invoice, "status_transitions")
+                due = _object_value(transitions, "finalized_at")
+            date = stripe_timestamp_to_utc_datetime(due)
+            if date is not None and date <= now and (oldest is None or date < oldest):
+                oldest = date
+    except Exception as exc:
+        raise StripeOperationError(
+            "STRIPE_OPEN_INVOICES_RETRIEVE_FAILED",
+            "Stripe open invoices could not be evaluated.",
+            exc,
+        ) from exc
+    return oldest
 
 
 def stripe_timestamp_to_utc_datetime(value):

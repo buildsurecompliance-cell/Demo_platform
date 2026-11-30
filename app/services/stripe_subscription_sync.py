@@ -10,6 +10,7 @@ from app.services.plan_capacity import set_organization_plan
 from app.services.stripe_price_mapping import get_plan_key_for_stripe_price_id
 from app.services.stripe_service import (
     StripeOperationError,
+    oldest_overdue_invoice_date,
     stripe_timestamp_to_utc_datetime,
 )
 from app.services.subscription_service import (
@@ -17,6 +18,7 @@ from app.services.subscription_service import (
     STATUS_ACTIVE,
     STATUS_CANCELED,
     STATUS_INCOMPLETE,
+    STATUS_PAST_DUE,
     VALID_SUBSCRIPTION_STATUSES,
     get_or_create_subscription,
     is_internal_trial,
@@ -241,6 +243,14 @@ def apply_stripe_subscription_snapshot(
 
     status_before = subscription.status
     plan_before = organization.plan_key
+
+    if snapshot.status == STATUS_PAST_DUE:
+        invoice_due = oldest_overdue_invoice_date(snapshot.billing_subscription_id)
+        existing_due = as_utc(subscription.stripe_past_due_since)
+        if invoice_due is not None and (existing_due is None or invoice_due < existing_due):
+            subscription.stripe_past_due_since = invoice_due
+    elif snapshot.status == STATUS_ACTIVE:
+        subscription.stripe_past_due_since = None
 
     subscription.provider = PROVIDER_STRIPE
     subscription.status = snapshot.status

@@ -70,7 +70,8 @@ class BillingStatusTest(unittest.TestCase):
             subscription.status = STATUS_PAST_DUE
             subscription.billing_customer_id = "cus_status_123456789"
             subscription.billing_subscription_id = "sub_status_987654321"
-            subscription.current_period_end = utc_now() - timedelta(days=90)
+            subscription.current_period_end = utc_now() + timedelta(days=30)
+            subscription.stripe_past_due_since = utc_now() - timedelta(days=8)
             subscription.stripe_last_synced_at = utc_now()
             subscription.stripe_sync_error = "STRIPE_EVENT_OUT_OF_ORDER"
             set_organization_plan(organization, PLAN_PROFESSIONAL)

@@ -448,6 +448,10 @@ class StripeWebhookRouteTest(unittest.TestCase):
             self.assertEqual(organization.subscription.status, STATUS_CANCELED)
 
     def test_invoice_payment_failed_marks_known_subscription_past_due(self):
+        self.enterContext(patch(
+            "app.services.stripe_subscription_sync.oldest_overdue_invoice_date",
+            return_value=None,
+        ))
         with self.app.app_context():
             subscription = db.session.get(Subscription, self.subscription_id)
             subscription.provider = PROVIDER_STRIPE

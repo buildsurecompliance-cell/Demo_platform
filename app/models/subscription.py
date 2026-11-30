@@ -122,6 +122,8 @@ class Subscription(db.Model):
         nullable=True,
     )
 
+    stripe_past_due_since = db.Column(db.DateTime(timezone=True), nullable=True)
+
     stripe_event_created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=True,

@@ -431,7 +431,7 @@ class DatabaseMigrationTest(unittest.TestCase):
             self.assertEqual(result.exit_code, 0, result.output)
             self.assertIn("Status: HEALTHY", result.output)
             self.assertIn("Missing tables: none", result.output)
-            self.assertIn("Migration head: e5f6a7b8c9d0", result.output)
+            self.assertIn("Migration head: f6a7b8c9d0e1", result.output)
 
     def test_db_health_cli_reports_unhealthy_unmigrated_schema(self):
         with self.temporary_unmigrated_app() as app:
@@ -1534,6 +1534,19 @@ class DatabaseMigrationTest(unittest.TestCase):
 
                 inspector = inspect(db.engine)
                 self.assertIn("billing_event", inspector.get_table_names())
+
+    def test_stripe_past_due_reference_migration_is_reversible(self):
+        with TemporaryMigratedApp(revision="e5f6a7b8c9d0") as app, app.app_context():
+            def subscription_columns():
+                return {column["name"]: column for column in inspect(db.engine).get_columns("subscription")}
+
+            before = subscription_columns()
+            upgrade(directory="migrations", revision="head")
+            self.assertTrue(subscription_columns()["stripe_past_due_since"]["nullable"])
+            downgrade(directory="migrations", revision="e5f6a7b8c9d0")
+            self.assertEqual(subscription_columns().keys(), before.keys())
+            upgrade(directory="migrations", revision="head")
+            self.assertIn("stripe_past_due_since", subscription_columns())
 
     def test_migration_downgrade_base_removes_schema(self):
         with self.temporary_migrated_app() as app:
